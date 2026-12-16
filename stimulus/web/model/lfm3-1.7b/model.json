@@ -1,0 +1,17 @@
+{
+  "name": "Smaller",
+  "files": [
+    "lfm3-1.7b-q6_k-00001-of-00004.gguf",
+    "lfm3-1.7b-q6_k-00002-of-00004.gguf",
+    "lfm3-1.7b-q6_k-00003-of-00004.gguf",
+    "lfm3-1.7b-q6_k-00004-of-00004.gguf"
+  ],
+  "bytes": 1427638752,
+  "remote_base": "https://models.twisted.games/stimulus/lfm3-1.7b/",
+  "n_ctx": 8192,
+  "gpu_only": false,
+  "dial": {
+    "min_gain": 1.5,
+    "max_gain": 5.0
+  }
+}

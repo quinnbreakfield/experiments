@@ -7,7 +7,8 @@ const params = new URLSearchParams(location.search);
 // vectors.bin and vectors.json.
 // "large" was Qwen3-14B (model/qwen3-14b/, needs ~12 GB of graphics memory); Qwen3-8B fits 8 GB cards.
 // To switch back, point "large" at "model/qwen3-14b/" again and update the memory note in showIntro.
-const MODEL_DIRS = { standard: "model/lfm3/", large: "model/qwen3-8b/" };
+// "standard" was a third-party LFM3 fine-tune (model/lfm3/, kept); now Liquid AI's official LFM3 1.7B.
+const MODEL_DIRS = { standard: "model/lfm3-1.7b/", large: "model/qwen3-8b/" };
 const CONFIG = {
   nThreads: Number(params.get("threads")) || Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4)),
   cacheName: "emotion-web-models-v1",

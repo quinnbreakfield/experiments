@@ -69,9 +69,9 @@ async function getModelBlobs(urls, keep, totalBytes) {
     }
     blobs[i] = await new Response(counted).blob();
   };
-  // two parts at a time
+  // several parts at a time: model hosts limit speed per connection, not in total
   const queueIdx = todo.slice();
-  await Promise.all([0, 1].map(async () => { while (queueIdx.length) await fetchOne(queueIdx.shift()); }));
+  await Promise.all(Array.from({ length: 6 }, async () => { while (queueIdx.length) await fetchOne(queueIdx.shift()); }));
   post({ type: "progress", loaded: totalBytes, total: totalBytes, cached: false });
   return blobs;
 }

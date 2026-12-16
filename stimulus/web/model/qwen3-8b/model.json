@@ -1,11 +1,18 @@
 {
   "name": "Larger",
   "files": [
-    "qwen3-8b-q4_k_m-00001-of-00003.gguf",
-    "qwen3-8b-q4_k_m-00002-of-00003.gguf",
-    "qwen3-8b-q4_k_m-00003-of-00003.gguf"
+    "qwen3-8b-q4_k_m-00001-of-00009.gguf",
+    "qwen3-8b-q4_k_m-00002-of-00009.gguf",
+    "qwen3-8b-q4_k_m-00003-of-00009.gguf",
+    "qwen3-8b-q4_k_m-00004-of-00009.gguf",
+    "qwen3-8b-q4_k_m-00005-of-00009.gguf",
+    "qwen3-8b-q4_k_m-00006-of-00009.gguf",
+    "qwen3-8b-q4_k_m-00007-of-00009.gguf",
+    "qwen3-8b-q4_k_m-00008-of-00009.gguf",
+    "qwen3-8b-q4_k_m-00009-of-00009.gguf"
   ],
-  "bytes": 5027783808,
+  "bytes": 5027784576,
+  "remote_base": "https://models.twisted.games/stimulus/qwen3-8b/",
   "n_ctx": 4096,
   "gpu_only": true,
   "dial": {

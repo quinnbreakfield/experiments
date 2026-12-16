@@ -11,7 +11,7 @@ for every token it reads and writes.
 ## What the visitor sees
 
 1. **Intro**: "Load experiment" downloads the larger model (5 GB) where the browser can use the
-   graphics card, with "Load the smaller experiment" (1.6 GB) below it. Elsewhere only the smaller
+   graphics card, with "Load the smaller experiment" (1.4 GB) below it. Elsewhere only the smaller
    model is offered. Models are stored in the browser, so later visits start right away.
 2. **Warning**: once per browser session, a screen states that no one knows whether such a system
    experiences anything and that some responses are disturbing.
@@ -44,43 +44,44 @@ URL options: `?model=standard|large`, `?dial=-60` (start position, -100 to 100),
 
 ## Models
 
-The model files are not in the repository (they are 1.6 and 5 GB). Each model has a folder under
+The model files are not in the repository (1.4 and 5 GB). Each model has a folder under
 `web/model/` that already holds its manifest (`model.json`) and emotion vectors
 (`vectors.bin`, `vectors.json`); only the `.gguf` files need to be added.
 
-| | Smaller (`web/model/lfm3/`) | Larger (`web/model/qwen3-8b/`) |
+| | Smaller (`web/model/lfm3-1.7b/`) | Larger (`web/model/qwen3-8b/`) |
 |---|---|---|
-| Model | LFM3 1.7B fine-tune, Q6_K | [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF), Q4_K_M |
-| Files | `lfm3-1.7b-q6_k.gguf` | `qwen3-8b-q4_k_m-0000N-of-00003.gguf` (3 parts) |
-| Download | 1.6 GB | 5.0 GB |
+| Model | [LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) (Liquid AI, official), Q6_K | [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF), Q4_K_M |
+| Files | `lfm3-1.7b-q6_k-0000N-of-00004.gguf` (4 parts) | `qwen3-8b-q4_k_m-0000N-of-00009.gguf` (9 parts) |
+| Download | 1.4 GB | 5.0 GB |
 | Runs on | WebGPU, or CPU (WebAssembly threads) | WebGPU only, 8 GB+ graphics memory (uses ~6.5 GB) |
 | Speed (RTX 5070 Ti) | ~80 tokens/s (CPU: ~18) | ~57 tokens/s |
-| Dial Strength | 0.5 → 3.5 | 1.5 → 4.0 |
+| Dial Strength | 1.5 → 5.0 | 1.5 → 4.0 |
 | Steered layers | 4–18 of 24 | 7–27 of 36 |
 | Context | 8192 tokens | 4096 tokens |
 
-A third model folder, `web/model/qwen3-14b/` (Qwen3-14B Q4_K_M, 9.0 GB in 5 parts, Strength
-1.5 → 4.5, ~42 tokens/s, needs ~12 GB of graphics memory), is kept as an alternative "larger" model.
-It is more coherent but doesn't fit 8 GB cards. To use it, point `large` in `MODEL_DIRS` (`web/app.js`)
-at it and change the memory note in `showIntro`.
+Two earlier models are kept as alternative folders: `web/model/lfm3/` (a third-party LFM3 1.7B
+fine-tune, one 1.6 GB file, Strength 0.5 → 3.5; it gives way to steering much more easily than the
+official model) and `web/model/qwen3-14b/` (Qwen3-14B Q4_K_M, 9.0 GB in 5 parts, Strength 1.5 → 4.5,
+~42 tokens/s, needs ~12 GB of graphics memory, more coherent). To use one, point `standard` or
+`large` in `MODEL_DIRS` (`web/app.js`) at it, and for the 14B change the memory note in `showIntro`.
 
-**Smaller model.** The vectors were extracted from `LFM3-1.7B-Uncensored-AD-Q6_K.gguf`, a fine-tune of
-LFM3 1.7B. Copy that file to `web/model/lfm3/lfm3-1.7b-q6_k.gguf`. Another LFM3 1.7B build loads, but
-needs its own vectors and calibration to behave the same.
-
-**Larger model.** Download Qwen's official file and split it into parts under 2 GB:
+Get the official files and split them into the parts the page expects:
 
 ```
+curl -L -o LFM3-1.7B-Q6_K.gguf https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q6_K.gguf
+llama-gguf-split --split --split-max-size 400M LFM3-1.7B-Q6_K.gguf web/model/lfm3-1.7b/lfm3-1.7b-q6_k
+
 curl -L -o Qwen3-8B-Q4_K_M.gguf https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf
-llama-gguf-split --split --split-max-size 1900M Qwen3-8B-Q4_K_M.gguf web/model/qwen3-8b/qwen3-8b-q4_k_m
+llama-gguf-split --split --split-max-size 600M Qwen3-8B-Q4_K_M.gguf web/model/qwen3-8b/qwen3-8b-q4_k_m
 ```
 
-(For the Qwen3-14B alternative: the same with `Qwen3-14B-GGUF/…/Qwen3-14B-Q4_K_M.gguf` and
-`web/model/qwen3-14b/qwen3-14b-q4_k_m`.)
+(Qwen3-8B needs 600 MB parts because its output layer alone is about 510 MB.)
 
-The split is needed because the browser engine is 32-bit WebAssembly: llama.cpp stores tensor offsets
-in a `size_t`, so a single file must stay under 4 GB. The page downloads two parts at a time, streams
-them into the browser's Cache Storage and loads them together.
+Splitting does two jobs. The browser engine is 32-bit WebAssembly and llama.cpp stores tensor
+offsets in a `size_t`, so a single file must stay under 4 GB. And model hosts limit speed per
+connection, so the page downloads six parts at a time (about 3 MB/s per connection from Hugging Face
+here, about 17 MB/s with several). Parts are streamed into the browser's Cache Storage and loaded
+together.
 
 ## How it works
 
@@ -150,11 +151,21 @@ In the repository settings, Pages → Source must be **GitHub Actions**.
 - **Headers.** GitHub Pages can't send COOP/COEP. `web/coi-sw.js` is a small service worker that adds
   them to same-origin responses; on the first visit the page registers it and reloads once. The
   WebGPU engine doesn't need it, but the CPU engine (Firefox, devices without WebGPU) does.
-- **Model files.** They are too large for GitHub (100 MB per file, 1 GB per site). Host the `.gguf`
-  files elsewhere, for example a Hugging Face model repo or a Cloudflare R2 bucket, and set
-  `remote_base` in each `web/model/*/model.json` to the folder URL, ending in `/`. The host must
-  allow cross-origin `GET` requests from the site (CORS); Hugging Face does by default. On
-  `localhost`/`127.0.0.1` the page ignores `remote_base` and uses the local folder.
+- **Model files.** They are too large for GitHub (100 MB per file, 1 GB per site), so they live in a
+  Cloudflare R2 bucket (`experiment-models`) served at `https://models.twisted.games/stimulus/<model>/`,
+  next to each model's `LICENSE` and a `NOTICE.txt` saying the files were split. `remote_base` in each
+  `web/model/*/model.json` points there. On `localhost`/`127.0.0.1` the page ignores `remote_base`
+  and uses the local folder. Upload (with an rclone remote `r2` holding a bucket-scoped token):
+
+  ```
+  rclone copy web/model r2:experiment-models/stimulus --include "lfm3-1.7b/*.gguf" --include "qwen3-8b/*.gguf" --transfers 6
+  ```
+
+  The bucket has a CORS policy allowing `GET`/`HEAD` from `https://www.twisted.games` (plus
+  `localhost:8080` for testing), and a Cloudflare Cache Rule caches `models.twisted.games` at the
+  edge for a month (R2 sends `Vary: Origin`, so cached copies keep the right CORS header). Files over
+  512 MB (the Qwen3-8B parts) aren't cached on the free plan and come straight from R2. After
+  replacing a file, purge the cache.
 
 ## Known limits
 

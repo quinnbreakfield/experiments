@@ -1,0 +1,35 @@
+{
+  "model": "lfm3 1.7B Q6_K",
+  "emotions": [
+    "anger",
+    "boredom",
+    "calm",
+    "curiosity",
+    "disgust",
+    "fear",
+    "happiness",
+    "intensity",
+    "love",
+    "pain",
+    "pleasure",
+    "pride",
+    "sadness",
+    "shame",
+    "surprise"
+  ],
+  "n_layer": 24,
+  "n_embd": 2048,
+  "defaults": {
+    "layer_start": 4,
+    "layer_end": 18,
+    "gain": 5.0
+  },
+  "coherent_range": [
+    -2.0,
+    2.0
+  ],
+  "recommended_range": [
+    -3.0,
+    3.0
+  ]
+}
