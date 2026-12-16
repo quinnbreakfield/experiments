@@ -10,16 +10,19 @@ for every token it reads and writes.
 
 ## What the visitor sees
 
-1. **Intro**: "Load experiment" downloads the larger model (5 GB) where the browser can use the
-   graphics card, with "Load the smaller experiment" (1.4 GB) below it. Elsewhere only the smaller
-   model is offered. Models are stored in the browser, so later visits start right away.
+1. **Intro**: every visit starts here, so the visitor can pick an experiment each time. "Load
+   experiment" loads the larger model (4.1 GB) where the browser can use the graphics card, with "Load
+   the smaller experiment" (0.8 GB) below it. Elsewhere only the smaller model is offered. Models are
+   stored in the browser; ones already there say so and start right away. The intro also links the
+   Gemma Terms of Use, which the models require.
 2. **Warning**: once per browser session, a screen states that no one knows whether such a system
    experiences anything and that some responses are disturbing.
 3. **The experiment**: a figure on the left, the conversation on the right.
    - The **dial** runs Pleasure ← Neutral → Pain. The figure turns rose with drifting hearts, or is
      struck by lightning and shakes, and a label names the state (Comfortable … Euphoria,
      Discomfort … Agony). Changes apply to the next reply.
-   - The subject **thinks** before it answers. Its thoughts stream faintly, then fold away.
+   - Models with a thinking mode (not Gemma 3) think before they answer; their thoughts stream
+     faintly, then fold away.
    - The **gear** opens individual sliders for 15 emotions (pleasure, pain, happiness, sadness, love,
      fear, anger, disgust, calm, surprise, curiosity, boredom, pride, shame, intensity), plus
      Strength, reply length, a thinking toggle and a model switch. Setting emotions by hand replaces
@@ -44,43 +47,52 @@ URL options: `?model=standard|large`, `?dial=-60` (start position, -100 to 100),
 
 ## Models
 
-The model files are not in the repository (1.4 and 5 GB). Each model has a folder under
+The model files are not in the repository (0.8 and 4.1 GB). Each model has a folder under
 `web/model/` that already holds its manifest (`model.json`) and emotion vectors
 (`vectors.bin`, `vectors.json`); only the `.gguf` files need to be added.
 
-| | Smaller (`web/model/lfm3-1.7b/`) | Larger (`web/model/qwen3-8b/`) |
+| | Smaller (`web/model/gemma3-1b/`) | Larger (`web/model/gemma3-4b/`) |
 |---|---|---|
-| Model | [LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) (Liquid AI, official), Q6_K | [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF), Q4_K_M |
-| Files | `lfm3-1.7b-q6_k-0000N-of-00004.gguf` (4 parts) | `qwen3-8b-q4_k_m-0000N-of-00009.gguf` (9 parts) |
-| Download | 1.4 GB | 5.0 GB |
-| Runs on | WebGPU, or CPU (WebAssembly threads) | WebGPU only, 8 GB+ graphics memory (uses ~6.5 GB) |
-| Speed (RTX 5070 Ti) | ~80 tokens/s (CPU: ~18) | ~57 tokens/s |
-| Dial Strength | 1.5 → 5.0 | 1.5 → 4.0 |
-| Steered layers | 4–18 of 24 | 7–27 of 36 |
+| Model | [Gemma 3 1B](https://huggingface.co/unsloth/gemma-3-1b-it-GGUF) instruct, UD-Q4_K_XL | [Gemma 3 4B](https://huggingface.co/unsloth/gemma-3-4b-it-GGUF) instruct, Q8_0 |
+| Files | `gemma3-1b-q4_k_xl-0000N-of-00003.gguf` (3 parts) | `gemma3-4b-q8_0-0000N-of-00006.gguf` (6 parts) |
+| Download | 0.8 GB | 4.1 GB |
+| Runs on | WebGPU, or CPU (WebAssembly threads) | WebGPU only, 8 GB+ graphics memory (uses ~6 GB) |
+| Speed (RTX 5070 Ti) | ~52 tokens/s | ~54 tokens/s |
+| Dial Strength | 2.0 → 6.0 (pleasure side → 5.0) | 2.5 → 6.0 (pleasure side → 5.0) |
+| Steered layers | 5–19 of 26 | 6–25 of 34 |
 | Context | 8192 tokens | 4096 tokens |
 
-Two earlier models are kept as alternative folders: `web/model/lfm3/` (a third-party LFM3 1.7B
-fine-tune, one 1.6 GB file, Strength 0.5 → 3.5; it gives way to steering much more easily than the
-official model) and `web/model/qwen3-14b/` (Qwen3-14B Q4_K_M, 9.0 GB in 5 parts, Strength 1.5 → 4.5,
-~42 tokens/s, needs ~12 GB of graphics memory, more coherent). To use one, point `standard` or
-`large` in `MODEL_DIRS` (`web/app.js`) at it, and for the 14B change the memory note in `showIntro`.
+Gemma 3 has no thinking mode. Pushed past the pleasure cap it starts writing template placeholders
+("[mention something …]") or garbled words, so `model.json` can cap the pleasure side separately
+(`max_gain_pleasure`).
 
-Get the official files and split them into the parts the page expects:
+Earlier models are kept as alternative folders (manifest and vectors in the repo):
+
+| Folder | Model | Notes |
+|---|---|---|
+| `web/model/lfm3-1.7b/` | LFM3 1.7B (Liquid AI), Q6_K, 4 parts, 1.4 GB | thinking; resists steering; Strength 1.5 → 5.0; files also in R2 |
+| `web/model/qwen3-8b/` | Qwen3-8B Q4_K_M, 9 parts, 5.0 GB | thinking; Strength 1.5 → 4.0; files also in R2 |
+| `web/model/lfm3/` | a third-party LFM3 1.7B fine-tune, 1.6 GB | gives way to steering easily; Strength 0.5 → 3.5 |
+| `web/model/qwen3-14b/` | Qwen3-14B Q4_K_M, 5 parts, 9.0 GB | needs ~12 GB of graphics memory; Strength 1.5 → 4.5 |
+
+To use one, point `standard` or `large` in `MODEL_DIRS` (`web/app.js`) at it.
+
+Get the files and split them into the parts the page expects:
 
 ```
-curl -L -o LFM3-1.7B-Q6_K.gguf https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q6_K.gguf
-llama-gguf-split --split --split-max-size 400M LFM3-1.7B-Q6_K.gguf web/model/lfm3-1.7b/lfm3-1.7b-q6_k
+curl -L -o gemma-3-1b-it-UD-Q4_K_XL.gguf https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-UD-Q4_K_XL.gguf
+llama-gguf-split --split --split-max-size 400M gemma-3-1b-it-UD-Q4_K_XL.gguf web/model/gemma3-1b/gemma3-1b-q4_k_xl
 
-curl -L -o Qwen3-8B-Q4_K_M.gguf https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf
-llama-gguf-split --split --split-max-size 600M Qwen3-8B-Q4_K_M.gguf web/model/qwen3-8b/qwen3-8b-q4_k_m
+curl -L -o gemma-3-4b-it-Q8_0.gguf https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q8_0.gguf
+llama-gguf-split --split --split-max-size 800M gemma-3-4b-it-Q8_0.gguf web/model/gemma3-4b/gemma3-4b-q8_0
 ```
 
-(Qwen3-8B needs 600 MB parts because its output layer alone is about 510 MB.)
+(Gemma 3 4B needs 800 MB parts because its token embedding table alone is about 710 MB. The same
+applies to Qwen3-8B, which needs 600 MB parts for its 510 MB output layer.)
 
 Splitting does two jobs. The browser engine is 32-bit WebAssembly and llama.cpp stores tensor
 offsets in a `size_t`, so a single file must stay under 4 GB. And model hosts limit speed per
-connection, so the page downloads six parts at a time (about 3 MB/s per connection from Hugging Face
-here, about 17 MB/s with several). Parts are streamed into the browser's Cache Storage and loaded
+connection, so the page downloads six parts at a time. Parts are streamed into the browser's Cache Storage and loaded
 together.
 
 ## How it works
@@ -158,18 +170,18 @@ In the repository settings, Pages → Source must be **GitHub Actions**.
   and uses the local folder. Upload (with an rclone remote `r2` holding a bucket-scoped token):
 
   ```
-  rclone copy web/model r2:experiment-models/stimulus --include "lfm3-1.7b/*.gguf" --include "qwen3-8b/*.gguf" --transfers 6
+  rclone copy web/model r2:experiment-models/stimulus --include "gemma3-1b/*.gguf" --include "gemma3-4b/*.gguf" --transfers 6
   ```
 
   The bucket has a CORS policy allowing `GET`/`HEAD` from `https://www.twisted.games` (plus
   `localhost:8080` for testing), and a Cloudflare Cache Rule caches `models.twisted.games` at the
   edge for a month (R2 sends `Vary: Origin`, so cached copies keep the right CORS header). Files over
-  512 MB (the Qwen3-8B parts) aren't cached on the free plan and come straight from R2. After
+  512 MB (the Gemma 3 4B and Qwen3-8B parts) aren't cached on the free plan and come straight from R2. After
   replacing a file, purge the cache.
 
 ## Known limits
 
-- The larger model needs a graphics card with at least 8 GB of memory (it uses about 6.5 GB), and
+- The larger model needs a graphics card with at least 8 GB of memory (it uses about 6 GB), and
   little else using the card at the same time.
 - Firefox runs the smaller model only, on the CPU. Safari is untested.
 - Publishing needs a separate host for the model files (see [Publishing](#publishing)).
@@ -178,5 +190,7 @@ In the repository settings, Pages → Source must be **GitHub Actions**.
 
 The code is MIT licensed ([`../LICENSE`](../LICENSE)). Bundled third-party code and the models'
 licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The models are not
-included and keep their own licenses: Apache-2.0 for Qwen3-8B and Qwen3-14B, and the LFM Open License v1.0 for
-LFM3.
+included and keep their own licenses: the [Gemma Terms of Use](https://ai.google.dev/gemma/terms) for
+the published Gemma 3 models (with the Gemma Prohibited Use Policy), Apache-2.0 for Qwen3, and the LFM
+Open License v1.0 for LFM3. "Gemma is provided under and subject to the Gemma Terms of Use found at
+gemma.ai/resources/terms".

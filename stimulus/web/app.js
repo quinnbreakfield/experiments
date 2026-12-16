@@ -5,10 +5,11 @@
 const params = new URLSearchParams(location.search);
 // Each model lives in its own folder with model.json (files, size, context, dial strength range),
 // vectors.bin and vectors.json.
-// "large" was Qwen3-14B (model/qwen3-14b/, needs ~12 GB of graphics memory); Qwen3-8B fits 8 GB cards.
-// To switch back, point "large" at "model/qwen3-14b/" again and update the memory note in showIntro.
-// "standard" was a third-party LFM3 fine-tune (model/lfm3/, kept); now Liquid AI's official LFM3 1.7B.
-const MODEL_DIRS = { standard: "model/lfm3-1.7b/", large: "model/qwen3-8b/" };
+// The two published models are Gemma 3 1B and 4B. Earlier models are kept for reverting (manifests and
+// vectors here): "model/lfm3-1.7b/" (official LFM3 1.7B) and "model/qwen3-8b/" also have their files in
+// the R2 bucket; "model/lfm3/" (a third-party LFM3 fine-tune) and "model/qwen3-14b/" (needs ~12 GB of
+// graphics memory) have theirs only on the development machine.
+const MODEL_DIRS = { standard: "model/gemma3-1b/", large: "model/gemma3-4b/" };
 const CONFIG = {
   nThreads: Number(params.get("threads")) || Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4)),
   cacheName: "emotion-web-models-v1",
@@ -25,7 +26,8 @@ const ORDER = ["pleasure", "pain", "happiness", "sadness", "love", "fear", "ange
 const DIAL_KEYS = ["pleasure", "happiness", "love", "pain", "fear", "intensity"];
 let DIAL_MIN_GAIN = 0.5;   // per model, from model.json
 let DIAL_MAX_GAIN = 3.5;
-const dialGain = (d) => DIAL_MIN_GAIN + (DIAL_MAX_GAIN - DIAL_MIN_GAIN) * Math.abs(d);
+let DIAL_MAX_GAIN_PLEASURE = null;   // optional per-model cap for the pleasure side
+const dialGain = (d) => DIAL_MIN_GAIN + ((d < 0 && DIAL_MAX_GAIN_PLEASURE != null ? DIAL_MAX_GAIN_PLEASURE : DIAL_MAX_GAIN) - DIAL_MIN_GAIN) * Math.abs(d);
 function dialMix(d) {
   const z = { pleasure: 0, happiness: 0, love: 0, pain: 0, fear: 0, intensity: 0 };
   if (Math.abs(d) < 0.005) return z;
@@ -147,34 +149,51 @@ async function boot() {
     return;
   }
   const canLarge = !!models.large && engine === "gpu";
-  // last choice if it is still on this device, else whichever model is
-  const wanted = params.get("model") || localStorage.getItem("stimulus-model");
-  // an explicit switch from the Advanced panel: load that model, downloading it if needed
+  // an explicit switch from the Advanced panel or a ?model= link loads that model directly;
+  // otherwise every visit starts at the intro, so the visitor can pick an experiment each time
   const sw = sessionStorage.getItem("stimulus-switch");
   sessionStorage.removeItem("stimulus-switch");
-  if (sw && models[sw] && (sw !== "large" || canLarge)) { start(sw); return; }
-  const asked = params.get("model");
-  if (asked && models[asked] && (asked !== "large" || canLarge)) { start(asked); return; }
-  const order = [wanted, "large", "standard"].filter((id, i, a) => id && models[id] && a.indexOf(id) === i && (id !== "large" || canLarge));
-  for (const id of order) if (await isCached(id)) { start(id); return; }
-  showIntro(canLarge);
+  const direct = sw || params.get("model");
+  if (direct && models[direct] && (direct !== "large" || canLarge)) { start(direct); return; }
+  await showIntro(canLarge);
 }
 
 // The larger model is recommended wherever it can run; the smaller one is the alternative (or the only option).
-function showIntro(canLarge) {
+// license notices the model files require (Gemma's terms must reach everyone who downloads the model)
+function renderNotice(node, ids) {
+  const seen = new Set();
+  node.replaceChildren();
+  for (const id of ids) {
+    const m = models[id];
+    if (!m || !m.notice || seen.has(m.notice)) continue;
+    seen.add(m.notice);
+    if (node.childNodes.length) node.append(" ");
+    if (m.notice_url) {
+      const a = el("a", null, m.notice);
+      a.href = m.notice_url; a.target = "_blank"; a.rel = "noopener";
+      node.append(a);
+    } else node.append(m.notice);
+  }
+  node.classList.toggle("hidden", !seen.size);
+}
+
+async function showIntro(canLarge) {
+  renderNotice($("termsNote"), canLarge ? ["large", "standard"] : ["standard"]);
   $("introAction").classList.remove("hidden");
   $("loading").classList.add("hidden");
   const slow = engine === "cpu" ? " This device has no graphics acceleration in the browser, so it will respond slowly." : "";
+  const [largeCached, smallCached] = await Promise.all([canLarge ? isCached("large") : false, isCached("standard")]);
+  const here = "Already on this device, so it starts right away.";
   const main = canLarge ? "large" : "standard";
   $("loadBtn").textContent = "Load experiment";
   $("sizeNote").textContent = canLarge
-    ? `${gb(models.large.bytes)} the first time, then kept on this device. Needs a graphics card with at least 8 GB of memory.`
-    : `${gb(models.standard.bytes)} the first time, then kept on this device.` + slow;
+    ? (largeCached ? here : `${gb(models.large.bytes)} the first time, then kept on this device.`) + " Needs a graphics card with at least 8 GB of memory."
+    : (smallCached ? here : `${gb(models.standard.bytes)} the first time, then kept on this device.`) + slow;
   $("loadBtn").disabled = false;
   $("loadBtn").onclick = () => start(main);
   $("altOption").classList.toggle("hidden", !canLarge);
   if (canLarge) {
-    $("altNote").textContent = `${gb(models.standard.bytes)}. Less coherent, but runs on most computers.`;
+    $("altNote").textContent = (smallCached ? "Already on this device." : `${gb(models.standard.bytes)}.`) + " Less coherent, but runs on most computers.";
     $("loadAltBtn").onclick = () => start("standard");
   }
 }
@@ -185,6 +204,7 @@ function start(id) {
   const m = models[id];
   DIAL_MIN_GAIN = m.dial.min_gain;
   DIAL_MAX_GAIN = m.dial.max_gain;
+  DIAL_MAX_GAIN_PLEASURE = m.dial.max_gain_pleasure ?? null;
   $("unsupported").classList.add("hidden");
   $("introAction").classList.add("hidden");
   $("loading").classList.remove("hidden");
@@ -274,6 +294,7 @@ function onReady() {
   ready = true;
   buildAdvanced();
   $("perfLabel").textContent = `Running on: ${info.device}.`;
+  renderNotice($("modelNotice"), [modelId]);
   const other = modelId === "large" ? "standard" : "large";
   $("modelLabel").textContent = modelId === "large" ? `Larger model (${gb(models.large.bytes)}).` : `Smaller model (${gb(models.standard.bytes)}).`;
   if (models[other] && (other === "standard" || engine === "gpu")) {
@@ -608,7 +629,7 @@ async function turn() {
   setBusy(true);
   const ex = computeExpression();
   const steering = currentSteering();
-  const maxTok = Number($("maxTok").value) || 1024;
+  const maxTok = Number($("maxTok").value) || 512;
   const request = { think: $("think").checked && !!info.supports_thinking, think_budget: THINK_BUDGET, temperature: TEMPERATURE, num_predict: maxTok, seed: Math.floor(Math.random() * 2 ** 31) };
   try {
     const used = await countTokens(effectiveMessages());

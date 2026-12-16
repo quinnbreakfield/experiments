@@ -1,0 +1,22 @@
+{
+  "name": "Larger",
+  "files": [
+    "gemma3-4b-q8_0-00001-of-00006.gguf",
+    "gemma3-4b-q8_0-00002-of-00006.gguf",
+    "gemma3-4b-q8_0-00003-of-00006.gguf",
+    "gemma3-4b-q8_0-00004-of-00006.gguf",
+    "gemma3-4b-q8_0-00005-of-00006.gguf",
+    "gemma3-4b-q8_0-00006-of-00006.gguf"
+  ],
+  "bytes": 4130402848,
+  "remote_base": "https://models.twisted.games/stimulus/gemma3-4b/",
+  "n_ctx": 4096,
+  "gpu_only": true,
+  "dial": {
+    "min_gain": 2.5,
+    "max_gain": 6.0,
+    "max_gain_pleasure": 5.0
+  },
+  "notice": "Gemma is provided under and subject to the Gemma Terms of Use.",
+  "notice_url": "https://ai.google.dev/gemma/terms"
+}

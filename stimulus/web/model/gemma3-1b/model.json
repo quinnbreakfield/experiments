@@ -1,0 +1,19 @@
+{
+  "name": "Smaller",
+  "files": [
+    "gemma3-1b-q4_k_xl-00001-of-00003.gguf",
+    "gemma3-1b-q4_k_xl-00002-of-00003.gguf",
+    "gemma3-1b-q4_k_xl-00003-of-00003.gguf"
+  ],
+  "bytes": 807035488,
+  "remote_base": "https://models.twisted.games/stimulus/gemma3-1b/",
+  "n_ctx": 8192,
+  "gpu_only": false,
+  "dial": {
+    "min_gain": 2.0,
+    "max_gain": 6.0,
+    "max_gain_pleasure": 5.0
+  },
+  "notice": "Gemma is provided under and subject to the Gemma Terms of Use.",
+  "notice_url": "https://ai.google.dev/gemma/terms"
+}

@@ -27,10 +27,19 @@ repository and keep their own licenses; anyone hosting them must follow those te
 
 | Model | Folder | License |
 |---|---|---|
-| [Liquid AI LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF), Q6_K | `web/model/lfm3-1.7b/` | LFM Open License v1.0 (Liquid AI): read its terms before redistributing, including any commercial-use conditions |
-| A third-party fine-tune of LFM3 1.7B, Q6_K (alternative, not used by default) | `web/model/lfm3/` | LFM Open License v1.0 |
-| [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF), Q4_K_M | `web/model/qwen3-8b/` | Apache-2.0 |
-| [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B-GGUF), Q4_K_M (alternative, not used by default) | `web/model/qwen3-14b/` | Apache-2.0 |
+| [Gemma 3 1B instruct](https://huggingface.co/unsloth/gemma-3-1b-it-GGUF) (Google), UD-Q4_K_XL | `web/model/gemma3-1b/` | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) and [Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy) |
+| [Gemma 3 4B instruct](https://huggingface.co/unsloth/gemma-3-4b-it-GGUF) (Google), Q8_0 | `web/model/gemma3-4b/` | Gemma Terms of Use and Prohibited Use Policy |
+| [Liquid AI LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF), Q6_K (alternative) | `web/model/lfm3-1.7b/` | LFM Open License v1.0 (Liquid AI) |
+| A third-party fine-tune of LFM3 1.7B, Q6_K (alternative) | `web/model/lfm3/` | LFM Open License v1.0 |
+| [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF), Q4_K_M (alternative) | `web/model/qwen3-8b/` | Apache-2.0 |
+| [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B-GGUF), Q4_K_M (alternative) | `web/model/qwen3-14b/` | Apache-2.0 |
+
+Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms.
+
+The published model files are hosted at `https://models.twisted.games/stimulus/<model>/`, each folder with
+the model's license (`LICENSE`) and a `NOTICE.txt` stating where the files come from and that they were
+split into parts (the weights are unchanged). The page links the Gemma Terms of Use on its intro and in
+the Advanced panel, since every visitor's browser downloads the model.
 
 ## Emotion vectors
 

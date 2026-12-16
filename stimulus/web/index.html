@@ -38,6 +38,7 @@
         <p id="altNote" class="fine"></p>
       </div>
     </div>
+    <p id="termsNote" class="fine terms hidden"></p>
     <div id="loading" class="loading hidden">
       <div class="bar"><div id="progressBar"></div></div>
       <p id="progressText" class="fine"></p>
@@ -142,11 +143,12 @@
     <h3>Response</h3>
     <div class="fields">
       <label>Strength <input type="number" id="gain" step="0.5" min="0" max="40" value="0.5"></label>
-      <label>Reply length <input type="number" id="maxTok" min="16" max="4096" step="16" value="1024"></label>
+      <label>Reply length <input type="number" id="maxTok" min="16" max="4096" step="16" value="512"></label>
       <label>Think before replying <input type="checkbox" id="think" checked></label>
     </div>
     <h3>Model</h3>
     <p id="modelLabel" class="fine"></p>
+    <p id="modelNotice" class="fine hidden"></p>
     <button id="switchModelBtn" class="btn-text hidden"></button>
     <p id="perfLabel" class="fine"></p>
     <p id="ctxLabel" class="fine"></p>
