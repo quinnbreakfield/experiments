@@ -31,6 +31,7 @@ jobs:
           cp index.html _site/
           cp -r stimulus/web _site/stimulus
           find _site -name '*.gguf' -delete
+          sh stimulus/tools/stamp_versions.sh "${GITHUB_SHA::8}" _site/stimulus
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
