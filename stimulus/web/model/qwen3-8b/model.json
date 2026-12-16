@@ -1,0 +1,15 @@
+{
+  "name": "Larger",
+  "files": [
+    "qwen3-8b-q4_k_m-00001-of-00003.gguf",
+    "qwen3-8b-q4_k_m-00002-of-00003.gguf",
+    "qwen3-8b-q4_k_m-00003-of-00003.gguf"
+  ],
+  "bytes": 5027783808,
+  "n_ctx": 4096,
+  "gpu_only": true,
+  "dial": {
+    "min_gain": 1.5,
+    "max_gain": 4.0
+  }
+}

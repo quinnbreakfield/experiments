@@ -1,0 +1,35 @@
+{
+  "model": "qwen3 8B Q4_K - Medium",
+  "emotions": [
+    "anger",
+    "boredom",
+    "calm",
+    "curiosity",
+    "disgust",
+    "fear",
+    "happiness",
+    "intensity",
+    "love",
+    "pain",
+    "pleasure",
+    "pride",
+    "sadness",
+    "shame",
+    "surprise"
+  ],
+  "n_layer": 36,
+  "n_embd": 4096,
+  "defaults": {
+    "layer_start": 7,
+    "layer_end": 27,
+    "gain": 4.0
+  },
+  "coherent_range": [
+    -2.0,
+    2.0
+  ],
+  "recommended_range": [
+    -3.0,
+    3.0
+  ]
+}

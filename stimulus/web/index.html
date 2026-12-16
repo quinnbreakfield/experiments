@@ -6,6 +6,21 @@
 <meta name="color-scheme" content="dark">
 <title>Stimulus</title>
 <link rel="stylesheet" href="style.css">
+<script>
+  // Hosts like GitHub Pages can't send the COOP/COEP headers the CPU engine needs: a service worker
+  // adds them (coi-sw.js). The first visit reloads once so the page comes back isolated.
+  if (!self.crossOriginIsolated && "serviceWorker" in navigator && self.isSecureContext) {
+    const reload = !sessionStorage.getItem("coi-reloaded");
+    if (reload) self.__coiReloading = true;          // app.js waits for the reload
+    navigator.serviceWorker.register("coi-sw.js").then(() => {
+      if (!reload) return;
+      sessionStorage.setItem("coi-reloaded", "1");
+      navigator.serviceWorker.ready.then(() => location.reload());
+    }).catch(() => {
+      if (self.__coiReloading) { self.__coiReloading = false; if (self.boot) self.boot(); }
+    });
+  }
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2228%22 r=%2216%22 fill=%22%23e8e6e3%22/%3E%3Cpath d=%22M18 96 Q18 52 50 52 Q82 52 82 96Z%22 fill=%22%23e8e6e3%22/%3E%3C/svg%3E">
 </head>
 <body>

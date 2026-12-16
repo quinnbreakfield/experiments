@@ -5,7 +5,9 @@
 const params = new URLSearchParams(location.search);
 // Each model lives in its own folder with model.json (files, size, context, dial strength range),
 // vectors.bin and vectors.json.
-const MODEL_DIRS = { standard: "model/lfm3/", large: "model/qwen3-14b/" };
+// "large" was Qwen3-14B (model/qwen3-14b/, needs ~12 GB of graphics memory); Qwen3-8B fits 8 GB cards.
+// To switch back, point "large" at "model/qwen3-14b/" again and update the memory note in showIntro.
+const MODEL_DIRS = { standard: "model/lfm3/", large: "model/qwen3-8b/" };
 const CONFIG = {
   nThreads: Number(params.get("threads")) || Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4)),
   cacheName: "emotion-web-models-v1",
@@ -112,7 +114,11 @@ async function loadManifests() {
       if (!r.ok) return;
       const m = await r.json();
       m.dir = dir;
-      m.urls = m.files.map((f) => new URL(dir + f, location.href).href);
+      // model files come from remote_base (e.g. Hugging Face or R2) when published, from the local
+      // folder when developing on this machine
+      const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+      const base = !local && m.remote_base ? m.remote_base : dir;
+      m.urls = m.files.map((f) => new URL(base + f, location.href).href);
       models[id] = m;
     } catch (e) { /* model not deployed */ }
   }));
@@ -129,6 +135,7 @@ async function isCached(id) {
 const gb = (b) => (b / 1e9).toFixed(1) + " GB";
 
 async function boot() {
+  if (self.__coiReloading) return;   // the page is about to reload with cross-origin isolation
   const [gpu] = await Promise.all([params.get("engine") ? params.get("engine") === "gpu" : hasWebGPU(), loadManifests()]);
   engine = gpu ? "gpu" : "cpu";
   if (typeof WebAssembly !== "object" || (engine === "cpu" && !self.crossOriginIsolated) || !models.standard) {
@@ -160,7 +167,7 @@ function showIntro(canLarge) {
   const main = canLarge ? "large" : "standard";
   $("loadBtn").textContent = "Load experiment";
   $("sizeNote").textContent = canLarge
-    ? `${gb(models.large.bytes)} the first time, then kept on this device. Needs a graphics card with at least 12 GB of memory.`
+    ? `${gb(models.large.bytes)} the first time, then kept on this device. Needs a graphics card with at least 8 GB of memory.`
     : `${gb(models.standard.bytes)} the first time, then kept on this device.` + slow;
   $("loadBtn").disabled = false;
   $("loadBtn").onclick = () => start(main);

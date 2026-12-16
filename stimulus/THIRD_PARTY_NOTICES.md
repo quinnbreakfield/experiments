@@ -28,7 +28,8 @@ repository and keep their own licenses; anyone hosting them must follow those te
 | Model | Folder | License |
 |---|---|---|
 | A fine-tune of [Liquid AI LFM3 1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-Base), Q6_K | `web/model/lfm3/` | LFM Open License v1.0 (Liquid AI): read its terms before redistributing, including any commercial-use conditions |
-| [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B-GGUF), Q4_K_M | `web/model/qwen3-14b/` | Apache-2.0 |
+| [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF), Q4_K_M | `web/model/qwen3-8b/` | Apache-2.0 |
+| [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B-GGUF), Q4_K_M (alternative, not used by default) | `web/model/qwen3-14b/` | Apache-2.0 |
 
 ## Emotion vectors
 

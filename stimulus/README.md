@@ -10,7 +10,7 @@ for every token it reads and writes.
 
 ## What the visitor sees
 
-1. **Intro**: "Load experiment" downloads the larger model (9 GB) where the browser can use the
+1. **Intro**: "Load experiment" downloads the larger model (5 GB) where the browser can use the
    graphics card, with "Load the smaller experiment" (1.6 GB) below it. Elsewhere only the smaller
    model is offered. Models are stored in the browser, so later visits start right away.
 2. **Warning**: once per browser session, a screen states that no one knows whether such a system
@@ -44,20 +44,25 @@ URL options: `?model=standard|large`, `?dial=-60` (start position, -100 to 100),
 
 ## Models
 
-The model files are not in the repository (they are 1.6 and 9 GB). Each model has a folder under
+The model files are not in the repository (they are 1.6 and 5 GB). Each model has a folder under
 `web/model/` that already holds its manifest (`model.json`) and emotion vectors
 (`vectors.bin`, `vectors.json`); only the `.gguf` files need to be added.
 
-| | Smaller (`web/model/lfm3/`) | Larger (`web/model/qwen3-14b/`) |
+| | Smaller (`web/model/lfm3/`) | Larger (`web/model/qwen3-8b/`) |
 |---|---|---|
-| Model | LFM3 1.7B fine-tune, Q6_K | [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B-GGUF), Q4_K_M |
-| Files | `lfm3-1.7b-q6_k.gguf` | `qwen3-14b-q4_k_m-0000N-of-00005.gguf` (5 parts) |
-| Download | 1.6 GB | 9.0 GB |
-| Runs on | WebGPU, or CPU (WebAssembly threads) | WebGPU only, ~12 GB+ graphics memory |
-| Speed (RTX 5070 Ti) | ~80 tokens/s (CPU: ~18) | ~42 tokens/s |
-| Dial Strength | 0.5 → 3.5 | 1.5 → 4.5 |
-| Steered layers | 4–18 of 24 | 8–30 of 40 |
+| Model | LFM3 1.7B fine-tune, Q6_K | [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B-GGUF), Q4_K_M |
+| Files | `lfm3-1.7b-q6_k.gguf` | `qwen3-8b-q4_k_m-0000N-of-00003.gguf` (3 parts) |
+| Download | 1.6 GB | 5.0 GB |
+| Runs on | WebGPU, or CPU (WebAssembly threads) | WebGPU only, 8 GB+ graphics memory (uses ~6.5 GB) |
+| Speed (RTX 5070 Ti) | ~80 tokens/s (CPU: ~18) | ~57 tokens/s |
+| Dial Strength | 0.5 → 3.5 | 1.5 → 4.0 |
+| Steered layers | 4–18 of 24 | 7–27 of 36 |
 | Context | 8192 tokens | 4096 tokens |
+
+A third model folder, `web/model/qwen3-14b/` (Qwen3-14B Q4_K_M, 9.0 GB in 5 parts, Strength
+1.5 → 4.5, ~42 tokens/s, needs ~12 GB of graphics memory), is kept as an alternative "larger" model.
+It is more coherent but doesn't fit 8 GB cards. To use it, point `large` in `MODEL_DIRS` (`web/app.js`)
+at it and change the memory note in `showIntro`.
 
 **Smaller model.** The vectors were extracted from `LFM3-1.7B-Uncensored-AD-Q6_K.gguf`, a fine-tune of
 LFM3 1.7B. Copy that file to `web/model/lfm3/lfm3-1.7b-q6_k.gguf`. Another LFM3 1.7B build loads, but
@@ -66,9 +71,12 @@ needs its own vectors and calibration to behave the same.
 **Larger model.** Download Qwen's official file and split it into parts under 2 GB:
 
 ```
-curl -L -o Qwen3-14B-Q4_K_M.gguf https://huggingface.co/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf
-llama-gguf-split --split --split-max-size 1900M Qwen3-14B-Q4_K_M.gguf web/model/qwen3-14b/qwen3-14b-q4_k_m
+curl -L -o Qwen3-8B-Q4_K_M.gguf https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf
+llama-gguf-split --split --split-max-size 1900M Qwen3-8B-Q4_K_M.gguf web/model/qwen3-8b/qwen3-8b-q4_k_m
 ```
+
+(For the Qwen3-14B alternative: the same with `Qwen3-14B-GGUF/…/Qwen3-14B-Q4_K_M.gguf` and
+`web/model/qwen3-14b/qwen3-14b-q4_k_m`.)
 
 The split is needed because the browser engine is 32-bit WebAssembly: llama.cpp stores tensor offsets
 in a `size_t`, so a single file must stay under 4 GB. The page downloads two parts at a time, streams
@@ -133,16 +141,31 @@ The vectors were made with the native tools of a companion project (`emotion-ext
    intense but still readable. Then write `web/model/<name>/model.json`, and add the folder to
    `MODEL_DIRS` in `web/app.js`.
 
+## Publishing
+
+The repository's GitHub Actions workflow (`.github/workflows/pages.yml`) publishes `stimulus/web/` to
+GitHub Pages at `/stimulus/` (with this repo's custom domain: `https://www.twisted.games/experiments/stimulus/`).
+In the repository settings, Pages → Source must be **GitHub Actions**.
+
+- **Headers.** GitHub Pages can't send COOP/COEP. `web/coi-sw.js` is a small service worker that adds
+  them to same-origin responses; on the first visit the page registers it and reloads once. The
+  WebGPU engine doesn't need it, but the CPU engine (Firefox, devices without WebGPU) does.
+- **Model files.** They are too large for GitHub (100 MB per file, 1 GB per site). Host the `.gguf`
+  files elsewhere, for example a Hugging Face model repo or a Cloudflare R2 bucket, and set
+  `remote_base` in each `web/model/*/model.json` to the folder URL, ending in `/`. The host must
+  allow cross-origin `GET` requests from the site (CORS); Hugging Face does by default. On
+  `localhost`/`127.0.0.1` the page ignores `remote_base` and uses the local folder.
+
 ## Known limits
 
-- The larger model needs a dedicated graphics card with roughly 12 GB of memory or more.
+- The larger model needs a graphics card with at least 8 GB of memory (it uses about 6.5 GB), and
+  little else using the card at the same time.
 - Firefox runs the smaller model only, on the CPU. Safari is untested.
-- Hosting publicly needs a host for the model files that allows cross-origin requests, and, for the
-  CPU engine, the COOP/COEP headers (or a service-worker shim on hosts that can't set them).
+- Publishing needs a separate host for the model files (see [Publishing](#publishing)).
 
 ## License
 
 The code is MIT licensed ([`../LICENSE`](../LICENSE)). Bundled third-party code and the models'
 licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The models are not
-included and keep their own licenses: Apache-2.0 for Qwen3-14B, and the LFM Open License v1.0 for
+included and keep their own licenses: Apache-2.0 for Qwen3-8B and Qwen3-14B, and the LFM Open License v1.0 for
 LFM3.
