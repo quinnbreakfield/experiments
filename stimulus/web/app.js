@@ -142,7 +142,9 @@ const gb = (b) => (b / 1e9).toFixed(1) + " GB";
 async function boot() {
   if (self.__coiReloading) return;   // the page is about to reload with cross-origin isolation
   // Firefox's WebGPU is much slower than its CPU path for this work, so Firefox starts on the CPU engine
-  const firefox = /Firefox\//.test(navigator.userAgent) && self.crossOriginIsolated;
+  // Phones' WebGPU varies a lot (on some Android devices generation stalls and never returns) and
+  // Firefox's is far slower than its CPU path here, so both start on the CPU engine.
+  const firefox = (/Firefox\//.test(navigator.userAgent) || MOBILE) && self.crossOriginIsolated;
   const [gpu] = await Promise.all([params.get("engine") ? params.get("engine") === "gpu" : !firefox && hasWebGPU(), loadManifests()]);
   engine = gpu ? "gpu" : "cpu";
   if (typeof WebAssembly !== "object" || (engine === "cpu" && !self.crossOriginIsolated) || !models.standard) {
@@ -270,7 +272,15 @@ function spawnWorker() {
   });
 }
 
+// If loading onto the graphics card never finishes (a stalled GPU never reports back), give up on it.
+let loadWatchdog = 0;
+function armLoadWatchdog() {
+  clearTimeout(loadWatchdog);
+  if (engine === "gpu") loadWatchdog = setTimeout(() => { if (!ready) fatal("graphics acceleration stalled"); }, 90000);
+}
+
 function fatal(msg) {
+  clearTimeout(loadWatchdog);
   const m = models[modelId];
   // the graphics path can fail on some drivers: fall back to the processor once (small model only)
   if (engine === "gpu" && !ready && !m.gpu_only && self.crossOriginIsolated && !params.get("engine")) {
@@ -301,7 +311,7 @@ function onWorker(ev) {
     case "status": {
       const t = m.text.startsWith("Downloading") ? null
         : m.text.startsWith("Saving") ? "Storing it on this device…"
-        : m.text.startsWith("Loading") ? ($("buildFig").classList.add("waking"), "Waking the subject…")
+        : m.text.startsWith("Loading") ? ($("buildFig").classList.add("waking"), armLoadWatchdog(), "Waking the subject…")
         : m.text.startsWith("Could not cache") ? "Couldn't store it on this device; it will download again next time."
         : "Starting…";
       if (t) $("progressText").textContent = t;
@@ -331,6 +341,7 @@ function onWorker(ev) {
 
 const MIN_GPU_TPS = Number(params.get("mintps")) || 5;   // below this, the graphics path isn't worth it
 function onReady() {
+  clearTimeout(loadWatchdog);
   const tps = info.bench_tps;
   if (engine === "gpu" && tps != null && tps < MIN_GPU_TPS && !params.get("engine")) {
     if (!models[modelId].gpu_only && self.crossOriginIsolated) {
@@ -699,7 +710,18 @@ async function turn() {
       await streamReply(request, steering, ex);
     }
   } catch (e) {
-    note("They didn't answer: " + e.message, "error");
+    if (e.stalled) {
+      const p = el("p", "error", "They didn't answer: graphics acceleration seems stuck on this device. ");
+      const a = el("a", null, "Reload without it");
+      const u = new URL(location.href);
+      u.searchParams.set("engine", "cpu");
+      u.searchParams.set("model", modelId);
+      a.href = u.href;
+      a.style.color = "inherit";
+      p.append(a);
+      $("transcript").append(p);
+      scrollDown();
+    } else note("They didn't answer: " + e.message, "error");
   } finally {
     setBusy(false);
     focusInput();
@@ -720,8 +742,16 @@ async function streamReply(request, steering, ex) {
   let content = "", thinking = "";
   let thoughts = null, thoughtsText = null;
   let res;
+  // a stalled GPU never sends anything back: stop waiting after 45 s without any progress
+  let lastEvent = Date.now(), watch = 0;
+  const stalled = new Promise((_, reject) => {
+    watch = setInterval(() => {
+      if (engine === "gpu" && Date.now() - lastEvent > 45000) { const e = new Error("stalled"); e.stalled = true; reject(e); }
+    }, 3000);
+  });
   try {
-    res = await run("generate", { request: { ...request, messages: effectiveMessages() }, steering }, (m) => {
+    res = await Promise.race([stalled, run("generate", { request: { ...request, messages: effectiveMessages() }, steering }, (m) => {
+      lastEvent = Date.now();
       if (m.type !== "token") return;
       if (m.th) {
         // its thoughts stream faintly above the answer, then fold away once it starts answering
@@ -748,12 +778,13 @@ async function streamReply(request, steering, ex) {
         jolt(ex);
         scrollDown();
       }
-    });
+    })]);
     if (thoughts) thoughts.querySelector("summary").textContent = "Thoughts";
   } catch (e) {
     box.remove();
     throw e;
   } finally {
+    clearInterval(watch);
     box.classList.remove("live");
   }
   if (myConv !== convId) return;
