@@ -1,6 +1,6 @@
 # Stimulus
 
-Talk to a language model and decide what it feels while you do. Stimulus runs the model entirely in
+Talk to a language model and decide what they feel while you do. Stimulus runs the model entirely in
 the visitor's browser and lets them change its emotional state with a single dial, from **pleasure**
 to **pain**, while they chat.
 
@@ -70,12 +70,13 @@ Earlier models are kept as alternative folders (manifest and vectors in the repo
 
 | Folder | Model | Notes |
 |---|---|---|
-| `web/model/lfm3-1.7b/` | LFM3 1.7B (Liquid AI), Q6_K, 4 parts, 1.4 GB | thinking; resists steering; Strength 1.5 → 5.0; files also in R2 |
-| `web/model/qwen3-8b/` | Qwen3-8B Q4_K_M, 9 parts, 5.0 GB | thinking; Strength 1.5 → 4.0; files also in R2 |
+| `web/model/lfm3-1.7b/` | LFM3 1.7B (Liquid AI), Q6_K, 4 parts, 1.4 GB | thinking; resists steering; Strength 1.5 → 5.0 |
+| `web/model/qwen3-8b/` | Qwen3-8B Q4_K_M, 9 parts, 5.0 GB | thinking; Strength 1.5 → 4.0 |
 | `web/model/lfm3/` | a third-party LFM3 1.7B fine-tune, 1.6 GB | gives way to steering easily; Strength 0.5 → 3.5 |
 | `web/model/qwen3-14b/` | Qwen3-14B Q4_K_M, 5 parts, 9.0 GB | needs ~12 GB of graphics memory; Strength 1.5 → 4.5 |
 
-To use one, point `standard` or `large` in `MODEL_DIRS` (`web/app.js`) at it.
+To use one, upload its parts to the bucket (see [Publishing](#publishing)) and point `standard` or `large`
+in `MODEL_DIRS` (`web/app.js`) at it. Only the two Gemma models are in the bucket.
 
 Get the files and split them into the parts the page expects:
 

@@ -5,11 +5,13 @@
 const params = new URLSearchParams(location.search);
 // Each model lives in its own folder with model.json (files, size, context, dial strength range),
 // vectors.bin and vectors.json.
-// The two published models are Gemma 3 1B and 4B. Earlier models are kept for reverting (manifests and
-// vectors here): "model/lfm3-1.7b/" (official LFM3 1.7B) and "model/qwen3-8b/" also have their files in
-// the R2 bucket; "model/lfm3/" (a third-party LFM3 fine-tune) and "model/qwen3-14b/" (needs ~12 GB of
-// graphics memory) have theirs only on the development machine.
+// The two published models are Gemma 3 1B and 4B (their files are in the R2 bucket). Earlier models are
+// kept for reverting, with manifests and vectors here and model files only on the development machine:
+// "model/lfm3-1.7b/" (official LFM3 1.7B), "model/lfm3/" (a third-party LFM3 fine-tune), "model/qwen3-8b/",
+// and "model/qwen3-14b/" (needs ~12 GB of graphics memory). Reverting means re-uploading their files.
 const MODEL_DIRS = { standard: "model/gemma3-1b/", large: "model/gemma3-4b/" };
+const MODEL_LABEL = { standard: "Smaller model", large: "Larger model" };
+const MOBILE = navigator.userAgentData ? navigator.userAgentData.mobile : /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 const CONFIG = {
   nThreads: Number(params.get("threads")) || Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4)),
   cacheName: "emotion-web-models-v1",
@@ -179,24 +181,35 @@ function renderNotice(node, ids) {
   node.classList.toggle("hidden", !seen.size);
 }
 
+// Which experiments to offer on this device: [main, alternative or null]
+function introChoices(canLarge) {
+  // phones and tablets only get the smaller model: the larger one needs a desktop graphics card
+  if (canLarge && !MOBILE) return ["large", "standard"];
+  return ["standard", null];
+}
+
 async function showIntro(canLarge) {
-  renderNotice($("termsNote"), canLarge ? ["large", "standard"] : ["standard"]);
+  const [main, alt] = introChoices(canLarge);
+  renderNotice($("termsNote"), [main, alt].filter(Boolean));
   $("introAction").classList.remove("hidden");
   $("loading").classList.add("hidden");
-  const slow = engine === "cpu" ? " This device has no graphics acceleration in the browser, so it will respond slowly." : "";
-  const [largeCached, smallCached] = await Promise.all([canLarge ? isCached("large") : false, isCached("standard")]);
+  const [mainCached, altCached] = await Promise.all([isCached(main), alt ? isCached(alt) : false]);
   const here = "Already on this device, so it starts right away.";
-  const main = canLarge ? "large" : "standard";
+  const needs = {
+    large: " Needs a graphics card with at least 8 GB of memory.",
+    standard: engine === "cpu" && !MOBILE ? " This device has no graphics acceleration in the browser, so replies will be slow." : "",
+  };
   $("loadBtn").textContent = "Load experiment";
-  $("sizeNote").textContent = canLarge
-    ? (largeCached ? here : `${gb(models.large.bytes)} the first time, then kept on this device.`) + " Needs a graphics card with at least 8 GB of memory."
-    : (smallCached ? here : `${gb(models.standard.bytes)} the first time, then kept on this device.`) + slow;
+  $("sizeNote").textContent = (mainCached ? here : `${gb(models[main].bytes)} the first time, then kept on this device.`) + needs[main];
   $("loadBtn").disabled = false;
   $("loadBtn").onclick = () => start(main);
-  $("altOption").classList.toggle("hidden", !canLarge);
-  if (canLarge) {
-    $("altNote").textContent = (smallCached ? "Already on this device." : `${gb(models.standard.bytes)}.`) + " Less coherent, but runs on most computers.";
-    $("loadAltBtn").onclick = () => start("standard");
+  $("altOption").classList.toggle("hidden", !alt);
+  if (alt) {
+    const bigger = models[alt].bytes > models[main].bytes;
+    $("loadAltBtn").textContent = bigger ? "Load the larger experiment" : "Load the smaller experiment";
+    $("altNote").textContent = (altCached ? "Already on this device." : `${gb(models[alt].bytes)}.`) +
+      (bigger ? " More coherent, but needs a recent device with plenty of memory." : " Less coherent, but runs on most computers.");
+    $("loadAltBtn").onclick = () => start(alt);
   }
 }
 
@@ -335,19 +348,21 @@ function onReady() {
   buildAdvanced();
   $("perfLabel").textContent = `Running on: ${info.device}.`;
   renderNotice($("modelNotice"), [modelId]);
-  const other = modelId === "large" ? "standard" : "large";
-  $("modelLabel").textContent = modelId === "large" ? `Larger model (${gb(models.large.bytes)}).` : `Smaller model (${gb(models.standard.bytes)}).`;
-  if (models[other] && (other === "standard" || engine === "gpu")) {
-    const btn = $("switchModelBtn");
-    btn.textContent = other === "large" ? `Switch to the larger model (${gb(models.large.bytes)}, more coherent)` : `Switch to the smaller model (${gb(models.standard.bytes)})`;
-    btn.classList.remove("hidden");
+  $("modelLabel").textContent = `${MODEL_LABEL[modelId]} (${gb(models[modelId].bytes)}).`;
+  // switch to any other model this device can run (the large one needs the graphics engine)
+  const sw = $("switchModels");
+  sw.replaceChildren();
+  for (const id of ["standard", "large"]) {
+    if (id === modelId || !models[id] || (models[id].gpu_only && (engine !== "gpu" || MOBILE))) continue;
+    const more = models[id].bytes > models[modelId].bytes ? ", more coherent" : "";
+    const btn = el("button", "btn-text", `Switch to the ${MODEL_LABEL[id].toLowerCase()} (${gb(models[id].bytes)}${more})`);
     btn.onclick = () => {
-      localStorage.setItem("stimulus-model", other);
-      sessionStorage.setItem("stimulus-switch", other);
+      sessionStorage.setItem("stimulus-switch", id);
       const u = new URL(location.href);
       u.searchParams.delete("model");
       location.href = u.href;
     };
+    sw.append(btn);
   }
   if (engine === "cpu") $("engineNote").textContent = "Running without graphics acceleration: replies will be slow.";
   $("intro").classList.add("hidden");
@@ -608,7 +623,9 @@ async function generateText(messages, opts) {
 // conversation
 
 function effectiveMessages() {
-  const sys = summary ? MEMORY_PREFIX + summary : "";
+  // a model's standing instruction (model.json "system", e.g. keeping a small model in English: never about mood)
+  const base = modelId && models[modelId] && models[modelId].system ? models[modelId].system : "";
+  const sys = [base, summary ? MEMORY_PREFIX + summary : ""].filter(Boolean).join("\n\n");
   return (sys ? [{ role: "system", content: sys }] : []).concat(history);
 }
 
@@ -682,7 +699,7 @@ async function turn() {
       await streamReply(request, steering, ex);
     }
   } catch (e) {
-    note("It didn't answer: " + e.message, "error");
+    note("They didn't answer: " + e.message, "error");
   } finally {
     setBusy(false);
     $("input").focus();
@@ -773,7 +790,7 @@ async function compact() {
   const older = history.slice(0, k);
   if (!older.length) return;
 
-  note("Its memory of the earlier conversation is fading…");
+  note("Their memory of the earlier conversation is fading…");
   const outTokens = Math.max(256, Math.min(1024, Math.floor(ctx / 8)));
   const budgetChars = Math.max(1500, Math.floor((ctx * 0.6 - outTokens - 400) * 3));
   const lines = older.map((m) => `${m.role === "assistant" ? "Assistant" : m.role === "user" ? "User" : m.role}: ` +
@@ -786,7 +803,7 @@ async function compact() {
       { role: "user", content: "<conversation>\n" + chunk.join("\n\n") + "\n</conversation>\n\n" +
           (sum ? "Notes from before this part of the conversation (keep these facts too):\n" + sum + "\n\n" : "") + "Write the notes now." },
     ], { temperature: 0.2, num_predict: outTokens });
-    if (!sum) throw new Error("it could not condense the conversation");
+    if (!sum) throw new Error("they could not condense the conversation");
     chunk = []; chunkLen = 0;
   };
   for (const l of lines) {
@@ -807,6 +824,8 @@ function autosize() {
   i.style.height = Math.min(i.scrollHeight + 2, 180) + "px";
 }
 
+// phones: no thinking by default (it delays every reply on slower devices)
+if (MOBILE) $("think").checked = false;
 $("enterBtn").onclick = enter;
 $("dial").addEventListener("input", () => {
   let v = Number($("dial").value) / 100;
@@ -830,7 +849,7 @@ $("input").addEventListener("keydown", (e) => {
 function renderEmpty() {
   const empty = el("div", "empty");
   empty.id = "empty";
-  empty.append(el("p", null, "It is awake. Say something."));
+  empty.append(el("p", null, "They're awake. Say something."));
   const box = el("div", "suggest");
   for (const q of pickSuggestions()) {
     const btn = el("button", "btn-text", q);
