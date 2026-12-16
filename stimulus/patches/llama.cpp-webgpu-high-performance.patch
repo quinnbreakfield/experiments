@@ -1,0 +1,13 @@
+diff --git a/ggml/src/ggml-webgpu/ggml-webgpu.cpp b/ggml/src/ggml-webgpu/ggml-webgpu.cpp
+index c9e0d0d..79ae303 100644
+--- a/ggml/src/ggml-webgpu/ggml-webgpu.cpp
++++ b/ggml/src/ggml-webgpu/ggml-webgpu.cpp
+@@ -4877,6 +4877,8 @@ static void ggml_webgpu_init_scatter_write_pipeline(webgpu_global_context & ctx)
+ 
+ static void ggml_backend_webgpu_request_adapter(wgpu::Instance & instance, wgpu::Adapter & adapter) {
+     wgpu::RequestAdapterOptions options = {};
++    // emotion-web: on machines with integrated + dedicated graphics, ask for the fast one
++    options.powerPreference = wgpu::PowerPreference::HighPerformance;
+ 
+ #if !defined(__EMSCRIPTEN__) && !defined(__wasi__)
+     // TODO: track need for these toggles: https://issues.chromium.org/issues/42251215

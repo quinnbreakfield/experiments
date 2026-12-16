@@ -1,0 +1,12 @@
+# build output (web/engine is committed: the page runs from it without a build)
+build-*/
+a.out.*
+
+# models: too large for git, see README "Models"
+*.gguf
+
+# raw vector extraction output (packed copies live in web/model/*/vectors.bin)
+vectors-src*/
+
+*.log
+__pycache__/

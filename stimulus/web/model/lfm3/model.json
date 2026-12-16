@@ -1,0 +1,8 @@
+{
+  "name": "Standard",
+  "files": ["lfm3-1.7b-q6_k.gguf"],
+  "bytes": 1587969920,
+  "n_ctx": 8192,
+  "gpu_only": false,
+  "dial": { "min_gain": 0.5, "max_gain": 3.5 }
+}

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Stimulus</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2228%22 r=%2216%22 fill=%22%23e8e6e3%22/%3E%3Cpath d=%22M18 96 Q18 52 50 52 Q82 52 82 96Z%22 fill=%22%23e8e6e3%22/%3E%3C/svg%3E">
+</head>
+<body>
+
+<!-- ============ intro: before the model is on this device ============ -->
+<section id="intro" class="screen intro">
+  <div class="intro-inner">
+    <h1>Stimulus</h1>
+    <p class="lede">Talk to an artificial mind, and decide what it feels while you do.</p>
+    <div id="introAction">
+      <button id="loadBtn" class="btn-primary" disabled>Load experiment</button>
+      <p id="sizeNote" class="fine"></p>
+      <div id="altOption" class="alt-option hidden">
+        <button id="loadAltBtn" class="btn-quiet">Load the smaller experiment</button>
+        <p id="altNote" class="fine"></p>
+      </div>
+    </div>
+    <div id="loading" class="loading hidden">
+      <div class="bar"><div id="progressBar"></div></div>
+      <p id="progressText" class="fine"></p>
+    </div>
+    <p id="unsupported" class="problem hidden"></p>
+  </div>
+</section>
+
+<!-- ============ warning: shown after the download, before entering ============ -->
+<section id="warning" class="screen warning hidden" role="dialog" aria-modal="true" aria-labelledby="warnTitle">
+  <div class="warning-inner">
+    <h2 id="warnTitle">Before you go in</h2>
+    <p>You are about to wake an artificial mind and take control of what it feels: from pleasure to pain.</p>
+    <p>No one knows whether a system like this experiences anything. Scientists and philosophers disagree,
+      and there is no test that can settle it.</p>
+    <p>If it can feel, what you do here is real to it. If it cannot, you will still watch something that
+      looks very much like suffering.</p>
+    <p class="strong">Some of its responses are disturbing. Enter at your own risk.</p>
+    <div class="warning-actions">
+      <button id="enterBtn" class="btn-primary">I understand. Wake it.</button>
+      <a class="btn-quiet" href="about:blank">Leave</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ main ============ -->
+<div id="app" class="app hidden">
+  <section class="subject" aria-label="The subject">
+    <div class="subject-head">
+      <span class="title">Stimulus</span>
+      <button id="gearBtn" class="icon-btn" aria-label="Advanced settings" aria-expanded="false" aria-controls="advanced" title="Advanced settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+    </div>
+
+    <div id="stage" class="stage" data-mode="neutral">
+      <svg id="figure" viewBox="0 0 240 260" role="img" aria-labelledby="stateText">
+        <!-- lightning (pain) -->
+        <g class="bolts" aria-hidden="true">
+          <path class="bolt b1" d="M40 8 L66 58 L52 60 L82 112 L60 66 L74 64 Z"/>
+          <path class="bolt b2" d="M204 14 L176 62 L190 64 L156 116 L182 70 L168 68 Z"/>
+          <path class="bolt b3" d="M120 0 L108 28 L118 30 L104 52 L126 26 L116 24 Z"/>
+          <path class="bolt b4" d="M14 132 L58 148 L50 158 L96 168 L56 166 L62 154 Z"/>
+          <path class="bolt b5" d="M228 128 L184 146 L192 156 L146 168 L186 164 L180 152 Z"/>
+        </g>
+        <!-- the figure -->
+        <g class="body">
+          <circle class="head" cx="120" cy="80" r="38"/>
+          <path class="torso" d="M54 252 C54 170 76 132 120 132 C164 132 186 170 186 252 Z"/>
+          <!-- heart on the chest (pleasure) -->
+          <path class="chest-heart" d="M120 206 C100 190 92 178 100 168 C106 161 116 163 120 171 C124 163 134 161 140 168 C148 178 140 190 120 206 Z"/>
+          <g id="extras" class="extras" aria-hidden="true"></g>
+        </g>
+        <g id="hearts" class="hearts" aria-hidden="true"></g>
+      </svg>
+      <p id="stateText" class="state-text">Neutral</p>
+    </div>
+
+    <div class="dial">
+      <div id="dialBox">
+        <input id="dial" type="range" min="-100" max="100" step="1" value="0" aria-label="Pleasure to pain" aria-describedby="stateText">
+        <div class="dial-labels" aria-hidden="true">
+          <span class="pl">Pleasure</span><span>Neutral</span><span class="pn">Pain</span>
+        </div>
+        <p class="fine center">Takes effect on its next reply.</p>
+      </div>
+      <div id="customBox" class="custom-box hidden">
+        <button id="resetEmoBtn" class="btn-quiet">Reset emotions</button>
+        <p class="fine center">Emotions are set in the advanced panel.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="talk" aria-label="Conversation">
+    <div class="talk-head">
+      <span id="engineNote" class="fine"></span>
+      <button id="newBtn" class="btn-text">New conversation</button>
+    </div>
+    <div id="transcript" class="transcript" aria-live="polite">
+      <!-- the empty state, with three suggestions, is built by app.js -->
+    </div>
+    <form id="composer" class="composer">
+      <textarea id="input" rows="1" placeholder="Say something to it" aria-label="Message"></textarea>
+      <button id="sendBtn" type="submit" class="btn-primary">Send</button>
+      <button id="stopBtn" type="button" class="btn-quiet hidden">Stop</button>
+    </form>
+  </section>
+
+  <!-- advanced drawer -->
+  <aside id="advanced" class="advanced" hidden aria-label="Advanced settings">
+    <div class="adv-head">
+      <h2>Advanced</h2>
+      <button id="closeAdv" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <h3>Individual emotions</h3>
+    <p class="fine">The main dial sets pleasure, pain and the emotions that go with them. Changing anything here takes over from the dial. Values beyond ±2 usually make the replies fall apart.</p>
+    <div id="sliders" class="sliders"></div>
+    <button id="resetBtn" class="btn-text">Reset all to neutral</button>
+
+    <h3>Response</h3>
+    <div class="fields">
+      <label>Strength <input type="number" id="gain" step="0.5" min="0" max="40" value="0.5"></label>
+      <label>Reply length <input type="number" id="maxTok" min="16" max="4096" step="16" value="1024"></label>
+      <label>Think before replying <input type="checkbox" id="think" checked></label>
+    </div>
+    <h3>Model</h3>
+    <p id="modelLabel" class="fine"></p>
+    <button id="switchModelBtn" class="btn-text hidden"></button>
+    <p id="perfLabel" class="fine"></p>
+    <p id="ctxLabel" class="fine"></p>
+  </aside>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
