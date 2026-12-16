@@ -50,6 +50,15 @@ button:disabled { cursor: default; opacity: .4; }
 .alt-option { margin-top: 28px; }
 .terms { margin-top: 36px; }
 .fine a { color: inherit; }
+.loading { display: flex; align-items: center; gap: 22px; }
+.loading-main { flex: 1; min-width: 0; }
+.build-fig { width: 76px; flex: none; overflow: visible; }
+/* a faint outline, and a bright trail of fixed length cycling around head and body (app.js animates it) */
+.build-fig circle, .build-fig path { fill: none; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.build-fig .b-base { stroke: var(--line); fill: var(--neutral); fill-opacity: 0; transition: fill-opacity 1.2s ease; }
+.build-fig .b-trail { stroke: var(--text); }
+/* model downloaded: the figure fills in (no change in size); the trail keeps circling */
+.build-fig.waking .b-base { fill-opacity: .9; }
 .loading .bar { height: 2px; background: var(--line); overflow: hidden; }
 .loading .bar div { height: 100%; width: 0; background: var(--text); transition: width .2s linear; }
 .problem { color: var(--danger); }
@@ -269,6 +278,6 @@ button:disabled { cursor: default; opacity: .4; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage .body, .stage .bolt, .chest-heart, .hearts path, .extras * { animation: none !important; }
+  .stage .body, .stage .bolt, .chest-heart, .hearts path, .extras *, .build-fig, .build-fig * { animation: none !important; }
   .stage[data-mode="pain"] .bolt { opacity: .9; }
 }

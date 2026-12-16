@@ -139,7 +139,9 @@ const gb = (b) => (b / 1e9).toFixed(1) + " GB";
 
 async function boot() {
   if (self.__coiReloading) return;   // the page is about to reload with cross-origin isolation
-  const [gpu] = await Promise.all([params.get("engine") ? params.get("engine") === "gpu" : hasWebGPU(), loadManifests()]);
+  // Firefox's WebGPU is much slower than its CPU path for this work, so Firefox starts on the CPU engine
+  const firefox = /Firefox\//.test(navigator.userAgent) && self.crossOriginIsolated;
+  const [gpu] = await Promise.all([params.get("engine") ? params.get("engine") === "gpu" : !firefox && hasWebGPU(), loadManifests()]);
   engine = gpu ? "gpu" : "cpu";
   if (typeof WebAssembly !== "object" || (engine === "cpu" && !self.crossOriginIsolated) || !models.standard) {
     $("introAction").classList.add("hidden");
@@ -198,6 +200,26 @@ async function showIntro(canLarge) {
   }
 }
 
+// the loading figure: a trail of fixed length circles the outline (head, then body) while loading
+// One loop of length head + body: each shape's dash pattern has that period, and the body's is shifted
+// by the head's length, so a single trail of constant length runs around the head, then the body.
+let buildAnims = [];
+function startBuild() {
+  const [head, body] = document.querySelectorAll("#buildFig .b-trail");
+  const hl = head.getTotalLength(), bl = body.getTotalLength(), total = hl + bl, seg = total * 0.14;
+  buildAnims.forEach((a) => a.cancel());
+  buildAnims = [];
+  for (const [el, start] of [[head, 0], [body, hl]]) {
+    el.style.strokeDasharray = `${seg} ${total - seg}`;
+    el.style.strokeDashoffset = start;
+    if (!reducedMotion) {
+      buildAnims.push(el.animate([{ strokeDashoffset: start }, { strokeDashoffset: start - total }],
+                                 { duration: 3200, iterations: Infinity, easing: "linear" }));
+    }
+  }
+  if (reducedMotion) for (const el of [head, body]) el.style.strokeDasharray = "none";
+}
+
 function start(id) {
   modelId = id;
   localStorage.setItem("stimulus-model", id);
@@ -209,6 +231,9 @@ function start(id) {
   $("introAction").classList.add("hidden");
   $("loading").classList.remove("hidden");
   $("progressBar").style.width = "0%";
+  $("termsNote").classList.add("hidden");
+  $("buildFig").classList.remove("waking");
+  startBuild();
   $("progressText").textContent = "Starting…";
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   spawnWorker();
@@ -228,6 +253,7 @@ function spawnWorker() {
     metaUrl: new URL(m.dir + "vectors.json", location.href).href,
     nCtx: Number(params.get("ctx")) || m.n_ctx,
     nThreads: CONFIG.nThreads,
+    benchmark: engine === "gpu",
   });
 }
 
@@ -262,7 +288,7 @@ function onWorker(ev) {
     case "status": {
       const t = m.text.startsWith("Downloading") ? null
         : m.text.startsWith("Saving") ? "Storing it on this device…"
-        : m.text.startsWith("Loading") ? "Waking the subject…"
+        : m.text.startsWith("Loading") ? ($("buildFig").classList.add("waking"), "Waking the subject…")
         : m.text.startsWith("Could not cache") ? "Couldn't store it on this device; it will download again next time."
         : "Starting…";
       if (t) $("progressText").textContent = t;
@@ -290,7 +316,21 @@ function onWorker(ev) {
   }
 }
 
+const MIN_GPU_TPS = Number(params.get("mintps")) || 5;   // below this, the graphics path isn't worth it
 function onReady() {
+  const tps = info.bench_tps;
+  if (engine === "gpu" && tps != null && tps < MIN_GPU_TPS && !params.get("engine")) {
+    if (!models[modelId].gpu_only && self.crossOriginIsolated) {
+      // graphics acceleration is slower than the processor here: reload on the CPU engine
+      worker.terminate();
+      engine = "cpu";
+      $("buildFig").classList.remove("waking");
+      $("progressText").textContent = "Graphics acceleration is slow in this browser; switching to the processor…";
+      spawnWorker();
+      return;
+    }
+    $("engineNote").textContent = `Graphics acceleration is slow in this browser (${tps.toFixed(1)} tokens per second). The smaller experiment may respond faster.`;
+  }
   ready = true;
   buildAdvanced();
   $("perfLabel").textContent = `Running on: ${info.device}.`;

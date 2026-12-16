@@ -133,6 +133,23 @@ async function init(msg) {
       info.device = name ? name + " graphics" : "graphics card";
     } catch (e) { info.device = "graphics card"; }
   }
+  // Some browsers' WebGPU is far slower than their CPU path for this work (Firefox, weak GPUs): time a
+  // few tokens so the page can switch engines. The first tokens include shader compilation: skip them.
+  if (GPU && msg.benchmark) {
+    status("Loading model into memory...");
+    await call("ew_set_steering", "{}");
+    const st = await call("ew_start", JSON.stringify({ messages: [{ role: "user", content: "Count from one to thirty." }], think: false, temperature: 0, num_predict: 20 }));
+    if (!st.error) {
+      let n = 0, t0 = 0;
+      for (;;) {
+        const r = await call("ew_step");
+        if (r.error || r.t === "done") break;
+        if (r.t === "tok" && ++n === 5) t0 = performance.now();
+      }
+      if (n > 8) info.bench_tps = (n - 5) / ((performance.now() - t0) / 1000);
+    }
+    await raw("ew_reset_cache", null, []);
+  }
   post({ type: "ready", info, meta });
 }
 

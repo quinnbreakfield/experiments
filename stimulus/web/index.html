@@ -40,8 +40,17 @@
     </div>
     <p id="termsNote" class="fine terms hidden"></p>
     <div id="loading" class="loading hidden">
-      <div class="bar"><div id="progressBar"></div></div>
-      <p id="progressText" class="fine"></p>
+      <!-- the figure's outline draws itself as the model arrives -->
+      <svg id="buildFig" class="build-fig" viewBox="0 0 240 260" aria-hidden="true">
+        <circle cx="120" cy="80" r="38" transform="rotate(-90 120 80)" class="b-base"/>
+        <path d="M120 132 C164 132 186 170 186 252 L54 252 C54 170 76 132 120 132 Z" class="b-base"/>
+        <circle cx="120" cy="80" r="38" transform="rotate(-90 120 80)" class="b-trail"/>
+        <path d="M120 132 C164 132 186 170 186 252 L54 252 C54 170 76 132 120 132 Z" class="b-trail"/>
+      </svg>
+      <div class="loading-main">
+        <div class="bar"><div id="progressBar"></div></div>
+        <p id="progressText" class="fine"></p>
+      </div>
     </div>
     <p id="unsupported" class="problem hidden"></p>
   </div>
