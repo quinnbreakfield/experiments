@@ -267,6 +267,8 @@ button:disabled { cursor: default; opacity: .4; }
 @media (max-width: 820px) {
   /* phone: figure and dial stay visible at the top, the conversation scrolls below them */
   .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: 100dvh; }
+  /* while the experiment is open the page itself never scrolls (only the conversation does) */
+  html:has(#app:not(.hidden)), html:has(#app:not(.hidden)) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   .subject { border-right: 0; border-bottom: 1px solid var(--line); padding: 4px 16px 6px; }
   .subject-head .title { font-size: 14px; }
   .subject-head .icon-btn { padding: 4px; }

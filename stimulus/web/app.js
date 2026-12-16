@@ -13,7 +13,9 @@ const MODEL_DIRS = { standard: "model/gemma3-1b/", large: "model/gemma3-4b/" };
 const MODEL_LABEL = { standard: "Smaller model", large: "Larger model" };
 const MOBILE = navigator.userAgentData ? navigator.userAgentData.mobile : /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 const CONFIG = {
-  nThreads: Number(params.get("threads")) || Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4)),
+  // Phones mix a few fast cores with slow power-saving ones; 4 threads keeps the work on the fast ones
+  // (measured: much faster than 8 on an Android phone).
+  nThreads: Number(params.get("threads")) || (MOBILE ? 4 : Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4))),
   cacheName: "emotion-web-models-v1",
 };
 const models = {};        // id -> model.json contents (+ urls), for the models that exist on the server
@@ -867,6 +869,15 @@ function autosize() {
   const h = Math.min(i.scrollHeight + 2, 180) + "px";
   i.style.height = prev;
   if (h !== prev) i.style.height = h;
+}
+
+// The on-screen keyboard can leave the page scrolled after it closes, pushing the message box out of
+// view: whenever the visible area changes, put the page back (only the conversation itself scrolls).
+if (window.visualViewport) {
+  const settle = () => { if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0); };
+  visualViewport.addEventListener("resize", settle);
+  visualViewport.addEventListener("scroll", settle);
+  window.addEventListener("scroll", settle);
 }
 
 // phones: no thinking by default (it delays every reply on slower devices)
