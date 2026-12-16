@@ -230,7 +230,13 @@ button:disabled { cursor: default; opacity: .4; }
 .composer textarea {
   flex: 1; max-width: 640px; resize: none; font: inherit; color: var(--text); background: var(--bg-2);
   border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; max-height: 180px;
+  field-sizing: content; min-height: 44px;
 }
+/* Send and Stop swap places while a reply streams: same width, so the message box never shifts */
+.composer #sendBtn, .composer #stopBtn { min-width: 76px; }
+/* the dial area takes all touch input itself (no scrolling or gesture cancelling) */
+#dialBox { touch-action: none; padding: 6px 0; margin: -6px 0; }
+@media (pointer: coarse) { #dial { pointer-events: none; } }
 .composer textarea:focus { outline: none; border-color: var(--faint); }
 
 /* ---------- advanced drawer ---------- */

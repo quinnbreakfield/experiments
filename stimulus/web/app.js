@@ -377,7 +377,7 @@ function enter() {
   if (customMode) setCustom(true);
   else setDial(Number(params.get("dial") || 0) / 100);
   setBusy(false);
-  $("input").focus();
+  focusInput();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -702,7 +702,7 @@ async function turn() {
     note("They didn't answer: " + e.message, "error");
   } finally {
     setBusy(false);
-    $("input").focus();
+    focusInput();
   }
 }
 
@@ -818,10 +818,24 @@ async function compact() {
 // ---------------------------------------------------------------------------------------------
 // wiring
 
+// On phones, focusing the message box opens the on-screen keyboard, which resizes the whole layout:
+// only focus it automatically on devices with a real keyboard.
+function focusInput() {
+  if (!MOBILE && !matchMedia("(pointer: coarse)").matches) $("input").focus();
+}
+
+// The message box grows with its text. Browsers with CSS field-sizing do this without script; the
+// fallback measures first and only writes the height when it changes, so the box never collapses
+// for a frame (which looked like flickering).
+const FIELD_SIZING = CSS.supports && CSS.supports("field-sizing", "content");
 function autosize() {
+  if (FIELD_SIZING) return;
   const i = $("input");
-  i.style.height = "auto";
-  i.style.height = Math.min(i.scrollHeight + 2, 180) + "px";
+  const prev = i.style.height;
+  i.style.height = "0px";
+  const h = Math.min(i.scrollHeight + 2, 180) + "px";
+  i.style.height = prev;
+  if (h !== prev) i.style.height = h;
 }
 
 // phones: no thinking by default (it delays every reply on slower devices)
@@ -833,6 +847,29 @@ $("dial").addEventListener("input", () => {
   setDial(v, true);
 });
 $("dial").addEventListener("dblclick", () => setDial(0));
+// Touch: the browser cancels a range drag (snapping it back) when the finger drifts vertically, so
+// touch drags are handled here over the whole dial area, using only the horizontal position.
+(function touchDial() {
+  const zone = $("dialBox"), dial = $("dial");
+  let drag = null;
+  const place = (x) => {
+    const r = dial.getBoundingClientRect(), thumb = 13;
+    const f = Math.max(0, Math.min(1, (x - r.left - thumb) / Math.max(1, r.width - 2 * thumb)));
+    dial.value = Math.round(-100 + 200 * f);
+    dial.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  zone.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse") return;            // mouse uses the native slider
+    e.preventDefault();
+    drag = e.pointerId;
+    zone.setPointerCapture(e.pointerId);
+    place(e.clientX);
+  });
+  zone.addEventListener("pointermove", (e) => { if (e.pointerId === drag) place(e.clientX); });
+  const end = (e) => { if (e.pointerId === drag) drag = null; };
+  zone.addEventListener("pointerup", end);
+  zone.addEventListener("pointercancel", end);
+})();
 $("gearBtn").onclick = () => toggleAdvanced();
 $("closeAdv").onclick = () => toggleAdvanced(false);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("advanced").hidden) toggleAdvanced(false); });
@@ -867,7 +904,7 @@ $("newBtn").onclick = () => {
   history = []; summary = ""; lastUsed = 0;
   renderEmpty();
   $("ctxLabel").textContent = "";
-  $("input").focus();
+  focusInput();
 };
 renderEmpty();
 
