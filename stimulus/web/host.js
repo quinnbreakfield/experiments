@@ -53,21 +53,64 @@ async function getModelBlobs(urls, keep, totalBytes) {
     const now = performance.now();
     if (now - last > 150) { last = now; post({ type: "progress", loaded, total: totalBytes, cached: false }); }
   };
-  const fetchOne = async (i) => {
-    const resp = await fetch(urls[i]);
-    if (!resp.ok) throw new Error(`model download failed: HTTP ${resp.status} for ${urls[i]}`);
-    const counted = resp.body.pipeThrough(new TransformStream({ transform(c, ctl) { tick(c.byteLength); ctl.enqueue(c); } }));
-    if (cache) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let cacheFailed = false;
+  // One part, resilient: a dropped or stalled connection resumes from the last byte received (HTTP
+  // Range) instead of failing the whole load. Data is kept in ~32 MB Blobs, which the browser can
+  // page to disk, so several large parts in flight don't fill memory.
+  const download = async (url) => {
+    const parts = [];
+    let pending = [], pendingBytes = 0, got = 0, total = 0;
+    const flush = () => { if (pending.length) { parts.push(new Blob(pending)); pending = []; pendingBytes = 0; } };
+    for (let attempt = 0; ; attempt++) {
+      const ctl = new AbortController();
+      let stall = 0;
+      const arm = () => { clearTimeout(stall); stall = setTimeout(() => ctl.abort(), 30000); };
       try {
-        await cache.put(urls[i], new Response(counted, { headers: { "Content-Length": resp.headers.get("Content-Length") || "" } }));
-        blobs[i] = await (await cache.match(urls[i])).blob();
-        return;
+        arm();
+        const resp = await fetch(url, { signal: ctl.signal, headers: got ? { Range: `bytes=${got}-` } : {} });
+        if (got && resp.status !== 206) {             // the server ignored the range: start this part over
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          tick(-got); parts.length = 0; pending = []; pendingBytes = 0; got = 0;
+        }
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        if (!total) total = got + (Number(resp.headers.get("Content-Length")) || 0);
+        const reader = resp.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          arm();
+          pending.push(value); pendingBytes += value.byteLength; got += value.byteLength;
+          tick(value.byteLength);
+          if (pendingBytes >= 32 * 1024 * 1024) flush();
+        }
+        clearTimeout(stall);
+        flush();
+        if (total && got < total) throw new Error("connection closed early");
+        return new Blob(parts, { type: "application/octet-stream" });
       } catch (e) {
-        status("Could not cache the model (" + e.message + "); it will be downloaded again next time.");
-        throw e;
+        clearTimeout(stall);
+        flush();
+        if (attempt >= 7) throw new Error(`model download failed (${(e && e.message) || e})`);
+        status("Connection interrupted; resuming...");
+        await sleep(Math.min(2000 * 2 ** attempt, 20000));
       }
     }
-    blobs[i] = await new Response(counted).blob();
+  };
+  const fetchOne = async (i) => {
+    let blob = await download(urls[i]);
+    // store it for next time; if the browser refuses (e.g. disk nearly full), use it from memory now
+    if (cache && !cacheFailed) {
+      try {
+        await cache.put(urls[i], new Response(blob, { headers: { "Content-Length": String(blob.size) } }));
+        const hit = await cache.match(urls[i]);
+        if (hit) blob = await hit.blob();             // disk-backed copy: frees the in-memory one
+      } catch (e) {
+        cacheFailed = true;
+        status("Could not cache the model (" + e.message + "); it will be downloaded again next time.");
+      }
+    }
+    blobs[i] = blob;
   };
   // several parts at a time: model hosts limit speed per connection, not in total
   const queueIdx = todo.slice();

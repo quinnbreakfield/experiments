@@ -163,6 +163,7 @@ async function boot() {
   sessionStorage.removeItem("stimulus-switch");
   const direct = sw || params.get("model");
   if (direct && models[direct] && (direct !== "large" || canLarge)) { start(direct); return; }
+  introCanLarge = canLarge;
   await showIntro(canLarge);
 }
 
@@ -276,14 +277,24 @@ function spawnWorker() {
 
 // If loading onto the graphics card never finishes (a stalled GPU never reports back), give up on it.
 let loadWatchdog = 0;
+let introCanLarge = false;   // what the intro offered, to offer it again after a failed download
 function armLoadWatchdog() {
   clearTimeout(loadWatchdog);
-  if (engine === "gpu") loadWatchdog = setTimeout(() => { if (!ready) fatal("graphics acceleration stalled"); }, 90000);
+  if (engine === "gpu") loadWatchdog = setTimeout(() => { if (!ready) fatal("graphics acceleration stalled"); }, 300000);
 }
 
 function fatal(msg) {
   clearTimeout(loadWatchdog);
   const m = models[modelId];
+  // a download that failed even after retries: back to the intro, finished parts are kept
+  if (/download failed/.test(msg)) {
+    if (worker) worker.terminate();
+    const u = $("unsupported");
+    u.textContent = "The download was interrupted. Check the connection and try again: the parts already downloaded are kept.";
+    u.classList.remove("hidden");
+    showIntro(introCanLarge);
+    return;
+  }
   // the graphics path can fail on some drivers: fall back to the processor once (small model only)
   if (engine === "gpu" && !ready && !m.gpu_only && self.crossOriginIsolated && !params.get("engine")) {
     worker.terminate();
@@ -314,6 +325,7 @@ function onWorker(ev) {
       const t = m.text.startsWith("Downloading") ? null
         : m.text.startsWith("Saving") ? "Storing it on this device…"
         : m.text.startsWith("Loading") ? ($("buildFig").classList.add("waking"), armLoadWatchdog(), "Waking the subject…")
+        : m.text.startsWith("Connection interrupted") ? "Connection interrupted; resuming…"
         : m.text.startsWith("Could not cache") ? "Couldn't store it on this device; it will download again next time."
         : "Starting…";
       if (t) $("progressText").textContent = t;
@@ -559,7 +571,7 @@ function buildAdvanced() {
     emotions[n] = 0;
     const lab = el("label", null, n);
     const r = el("input");
-    r.type = "range"; r.min = -3; r.max = 3; r.step = 0.05; r.value = 0; r.id = "emo-" + n;
+    r.type = "range"; r.min = 0; r.max = 3; r.step = 0.05; r.value = 0; r.id = "emo-" + n;
     lab.htmlFor = r.id;
     const val = el("span", "val", "0.00");
     r.oninput = () => { emotions[n] = Number(r.value); manualChange(); };
@@ -569,7 +581,7 @@ function buildAdvanced() {
   }
   $("gain").value = DIAL_MIN_GAIN;
   // URL presets for individual emotions: ?sadness=1.5
-  for (const [k, v] of params) if (k in emotions && !isNaN(Number(v))) { emotions[k] = Number(v); customMode = true; }
+  for (const [k, v] of params) if (k in emotions && Number(v) > 0) { emotions[k] = Math.min(3, Number(v)); customMode = true; }
   if (customMode) $("gain").value = DIAL_MAX_GAIN;
   syncSliders();
 }
