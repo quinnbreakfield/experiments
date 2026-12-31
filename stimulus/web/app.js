@@ -253,6 +253,7 @@ function start(id) {
   $("buildFig").classList.remove("waking");
   startBuild();
   $("progressText").textContent = "Starting…";
+  dlSamples = [];
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   spawnWorker();
 }
@@ -318,6 +319,27 @@ function fatal(msg) {
   u.classList.remove("hidden");
 }
 
+// Download speed over the last ~8 s, and the time left at that speed. Parts already stored on the
+// device are counted in `loaded` from the start, so only the growth between samples is used.
+let dlSamples = [];
+function downloadRate(loaded, total) {
+  const now = performance.now();
+  dlSamples.push([now, loaded]);
+  while (dlSamples.length > 2 && now - dlSamples[0][0] > 8000) dlSamples.shift();
+  const [t0, b0] = dlSamples[0];
+  if (now - t0 < 1500) return "";
+  const rate = (loaded - b0) / ((now - t0) / 1000);   // bytes per second
+  if (!(rate > 0)) return "";
+  const mbs = rate / 1e6;
+  const speed = mbs >= 10 ? Math.round(mbs) + " MB/s" : mbs.toFixed(1) + " MB/s";
+  const left = (total - loaded) / rate;
+  const eta = left < 5 ? "almost done"
+    : left < 60 ? `about ${Math.ceil(left / 5) * 5} s left`
+    : left < 5400 ? `about ${Math.round(left / 60)} min left`
+    : `about ${(left / 3600).toFixed(1)} h left`;
+  return `${speed} · ${eta}`;
+}
+
 function onWorker(ev) {
   const m = ev.data;
   switch (m.type) {
@@ -334,7 +356,14 @@ function onWorker(ev) {
     case "progress": {
       const pct = m.cached ? 100 : (m.total ? 100 * m.loaded / m.total : 0);
       $("progressBar").style.width = pct.toFixed(1) + "%";
-      if (!m.cached) $("progressText").textContent = `Loading ${Math.round(m.loaded / 1e6).toLocaleString()} of ${Math.round(m.total / 1e6).toLocaleString()} MB`;
+      if (!m.cached) {
+        const el = $("progressText"), rate = downloadRate(m.loaded, m.total);
+        const main = document.createElement("span"), extra = document.createElement("span");
+        main.textContent = `Loading ${Math.round(m.loaded / 1e6).toLocaleString()} of ${Math.round(m.total / 1e6).toLocaleString()} MB`;
+        extra.className = "rate";
+        extra.textContent = rate;
+        el.replaceChildren(main, extra);
+      }
       break;
     }
     case "ready":

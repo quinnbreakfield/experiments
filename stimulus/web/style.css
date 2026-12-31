@@ -237,6 +237,12 @@ button:disabled { cursor: default; opacity: .4; }
 /* the dial area takes all touch input itself (no scrolling or gesture cancelling) */
 #dialBox { touch-action: none; padding: 6px 0; margin: -6px 0; }
 @media (pointer: coarse) { #dial { pointer-events: none; } }
+/* download speed: after the size on wide screens, on its own line on narrow ones */
+#progressText .rate:not(:empty)::before { content: " · "; }
+@media (max-width: 600px) {
+  #progressText .rate { display: block; min-height: 1lh; }
+  #progressText .rate::before { content: none !important; }
+}
 .composer textarea:focus { outline: none; border-color: var(--faint); }
 
 /* ---------- advanced drawer ---------- */
