@@ -158,14 +158,14 @@ The vectors were made with the native tools of a companion project (`emotion-ext
 ## Publishing
 
 The repository's GitHub Actions workflow (`.github/workflows/pages.yml`) publishes `stimulus/web/` to
-GitHub Pages at `/stimulus/` (with this repo's custom domain: `https://www.twisted.games/experiments/stimulus/`).
+GitHub Pages at `/stimulus/` (with this repo's custom domain: `https://www.breakfield.cc/experiments/stimulus/`).
 In the repository settings, Pages → Source must be **GitHub Actions**.
 
 - **Headers.** GitHub Pages can't send COOP/COEP. `web/coi-sw.js` is a small service worker that adds
   them to same-origin responses; on the first visit the page registers it and reloads once. The
   WebGPU engine doesn't need it, but the CPU engine (Firefox, devices without WebGPU) does.
 - **Model files.** They are too large for GitHub (100 MB per file, 1 GB per site), so they live in a
-  Cloudflare R2 bucket (`experiment-models`) served at `https://models.twisted.games/stimulus/<model>/`,
+  Cloudflare R2 bucket (`experiment-models`) served at `https://models.breakfield.cc/stimulus/<model>/`,
   next to each model's `LICENSE` and a `NOTICE.txt` saying the files were split. `remote_base` in each
   `web/model/*/model.json` points there. On `localhost`/`127.0.0.1` the page ignores `remote_base`
   and uses the local folder. Upload (with an rclone remote `r2` holding a bucket-scoped token):
@@ -174,8 +174,8 @@ In the repository settings, Pages → Source must be **GitHub Actions**.
   rclone copy web/model r2:experiment-models/stimulus --include "gemma3-1b/*.gguf" --include "gemma3-4b/*.gguf" --transfers 6
   ```
 
-  The bucket has a CORS policy allowing `GET`/`HEAD` from `https://www.twisted.games` (plus
-  `localhost:8080` for testing), and a Cloudflare Cache Rule caches `models.twisted.games` at the
+  The bucket has a CORS policy allowing `GET`/`HEAD` from `https://www.breakfield.cc` (plus
+  `localhost:8080` for testing), and a Cloudflare Cache Rule caches `models.breakfield.cc` at the
   edge for a month (R2 sends `Vary: Origin`, so cached copies keep the right CORS header). Files over
   512 MB (the Gemma 3 4B and Qwen3-8B parts) aren't cached on the free plan and come straight from R2. After
   replacing a file, purge the cache.

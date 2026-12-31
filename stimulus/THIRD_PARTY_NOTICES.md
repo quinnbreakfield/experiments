@@ -36,7 +36,7 @@ repository and keep their own licenses; anyone hosting them must follow those te
 
 Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms.
 
-The published model files are hosted at `https://models.twisted.games/stimulus/<model>/`, each folder with
+The published model files are hosted at `https://models.breakfield.cc/stimulus/<model>/`, each folder with
 the model's license (`LICENSE`) and a `NOTICE.txt` stating where the files come from and that they were
 split into parts (the weights are unchanged). The page links the Gemma Terms of Use on its intro and in
 the Advanced panel, since every visitor's browser downloads the model.

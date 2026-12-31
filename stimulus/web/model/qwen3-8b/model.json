@@ -12,7 +12,7 @@
     "qwen3-8b-q4_k_m-00009-of-00009.gguf"
   ],
   "bytes": 5027784576,
-  "remote_base": "https://models.twisted.games/stimulus/qwen3-8b/",
+  "remote_base": "https://models.breakfield.cc/stimulus/qwen3-8b/",
   "n_ctx": 4096,
   "gpu_only": true,
   "dial": {

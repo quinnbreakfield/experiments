@@ -6,7 +6,7 @@
     "gemma3-1b-q4_k_xl-00003-of-00003.gguf"
   ],
   "bytes": 807035488,
-  "remote_base": "https://models.twisted.games/stimulus/gemma3-1b/",
+  "remote_base": "https://models.breakfield.cc/stimulus/gemma3-1b/",
   "n_ctx": 8192,
   "gpu_only": false,
   "dial": {

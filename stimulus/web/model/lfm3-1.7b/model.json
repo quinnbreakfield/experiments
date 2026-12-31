@@ -7,7 +7,7 @@
     "lfm3-1.7b-q6_k-00004-of-00004.gguf"
   ],
   "bytes": 1427638752,
-  "remote_base": "https://models.twisted.games/stimulus/lfm3-1.7b/",
+  "remote_base": "https://models.breakfield.cc/stimulus/lfm3-1.7b/",
   "n_ctx": 8192,
   "gpu_only": false,
   "dial": {
