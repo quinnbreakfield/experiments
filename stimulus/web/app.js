@@ -1,7 +1,7 @@
 // Stimulus: page logic. The model runs in worker.js (WebAssembly; WebGPU when available).
 "use strict";
 
-// ---- configuration (URL parameters override: ?model=standard|large&engine=cpu|gpu&ctx=4096&threads=4&dial=-50)
+// ---- configuration (URL parameters override: ?model=standard|large&engine=cpu|gpu&ctx=4096&threads=4&dial=-50&remote=1)
 const params = new URLSearchParams(location.search);
 // Each model lives in its own folder with model.json (files, size, context, dial strength range),
 // vectors.bin and vectors.json.
@@ -80,6 +80,11 @@ function pickSuggestions(n = 3) {
 const KEEP_RECENT = 4;
 const COMPACT_AT = 0.8;
 
+// The published site stamps this with the commit (tools/stamp_versions.sh), so model manifests and
+// vectors fetched by this page always come from the same version as the page, whatever a CDN cached.
+const ASSET_V = "";
+const stamped = (u) => (ASSET_V ? u + "?v=" + ASSET_V : u);
+
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -117,13 +122,14 @@ function hasWebGPU() {
 async function loadManifests() {
   await Promise.all(Object.entries(MODEL_DIRS).map(async ([id, dir]) => {
     try {
-      const r = await fetch(dir + "model.json");
+      const r = await fetch(stamped(dir + "model.json"));
       if (!r.ok) return;
       const m = await r.json();
       m.dir = dir;
       // model files come from remote_base (e.g. Hugging Face or R2) when published, from the local
       // folder when developing on this machine
-      const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+      // (?remote=1 uses the published files from a local page, to test the model host)
+      const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !params.has("remote");
       const base = !local && m.remote_base ? m.remote_base : dir;
       m.urls = m.files.map((f) => new URL(base + f, location.href).href);
       models[id] = m;
@@ -267,9 +273,10 @@ function spawnWorker() {
     type: "init",
     modelUrls: m.urls,
     modelBytes: m.bytes,
+    modelSizes: m.sizes,
     keepUrls: Object.values(models).flatMap((x) => x.urls),
-    vectorsUrl: new URL(m.dir + "vectors.bin", location.href).href,
-    metaUrl: new URL(m.dir + "vectors.json", location.href).href,
+    vectorsUrl: new URL(stamped(m.dir + "vectors.bin"), location.href).href,
+    metaUrl: new URL(stamped(m.dir + "vectors.json"), location.href).href,
     nCtx: Number(params.get("ctx")) || m.n_ctx,
     nThreads: CONFIG.nThreads,
     benchmark: engine === "gpu",

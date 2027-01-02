@@ -43,12 +43,13 @@ committed in `web/engine/`, so no build is needed to run it.
    ```
 
 URL options: `?model=standard|large`, `?dial=-60` (start position, -100 to 100), `?sadness=1.5`
-(any emotion, starts in custom mode), `?engine=gpu|cpu`, `?ctx=4096`, `?threads=4`.
+(any emotion, starts in custom mode), `?engine=gpu|cpu`, `?ctx=4096`, `?threads=4`, `?remote=1`
+(download the published model files from a local page, to test the model host).
 
 ## Models
 
 The model files are not in the repository (0.8 and 4.1 GB). Each model has a folder under
-`web/model/` that already holds its manifest (`model.json`) and emotion vectors
+`web/model/` that already holds its manifest (`model.json`, including each part's exact size) and emotion vectors
 (`vectors.bin`, `vectors.json`); only the `.gguf` files need to be added.
 
 | | Smaller (`web/model/gemma3-1b/`) | Larger (`web/model/gemma3-4b/`) |
@@ -93,8 +94,15 @@ applies to Qwen3-8B, which needs 600 MB parts for its 510 MB output layer.)
 
 Splitting does two jobs. The browser engine is 32-bit WebAssembly and llama.cpp stores tensor
 offsets in a `size_t`, so a single file must stay under 4 GB. And model hosts limit speed per
-connection, so the page downloads six parts at a time. Parts are streamed into the browser's Cache Storage and loaded
-together.
+connection, so the page downloads six parts at a time.
+
+**Downloading.** Nothing large is held in memory: Chrome can't read back in-memory Blobs of about
+800 MB, so every byte streams straight into the browser's Cache Storage. Each part is fetched in
+64 MB pieces (HTTP Range), each stored as its own cache entry, and a small entry at the part's URL
+records that it is complete. A dropped or stalled connection (30 s without data) only costs the
+piece it was on, and stored pieces survive closing the page. Servers that ignore Range get the
+whole part in one request instead. Part sizes come from `model.json`, because the model host's
+`Content-Range` header is hidden from the page by CORS.
 
 ## How it works
 
@@ -152,7 +160,7 @@ The vectors were made with the native tools of a companion project (`emotion-ext
    `emotion-extract --dataset dataset.jsonl --out vectors-src --center -m model.gguf`.
 2. Pack them: `python tools/pack_vectors.py vectors-src web/model/<name> --gain 5`.
 3. Calibrate the dial: sweep the two end mixes over Strength and pick the range where the end is
-   intense but still readable. Then write `web/model/<name>/model.json`, and add the folder to
+   intense but still readable. Then write `web/model/<name>/model.json` (with `sizes` of the parts), and add the folder to
    `MODEL_DIRS` in `web/app.js`.
 
 ## Publishing
@@ -177,8 +185,9 @@ In the repository settings, Pages → Source must be **GitHub Actions**.
   The bucket has a CORS policy allowing `GET`/`HEAD` from `https://www.breakfield.cc` (plus
   `localhost:8080` for testing), and a Cloudflare Cache Rule caches `models.breakfield.cc` at the
   edge for a month (R2 sends `Vary: Origin`, so cached copies keep the right CORS header). Files over
-  512 MB (the Gemma 3 4B and Qwen3-8B parts) aren't cached on the free plan and come straight from R2. After
-  replacing a file, purge the cache.
+  512 MB (the Gemma 3 4B and Qwen3-8B parts) aren't cached on the free plan and come straight from R2;
+  for those Cloudflare also ignores Range requests, so they download in one request each (with
+  retries) instead of in pieces. After replacing a file, purge the cache.
 
 ## Known limits
 

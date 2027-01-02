@@ -5,6 +5,7 @@
     "gemma3-1b-q4_k_xl-00002-of-00003.gguf",
     "gemma3-1b-q4_k_xl-00003-of-00003.gguf"
   ],
+  "sizes": [402632512, 398421472, 5981504],
   "bytes": 807035488,
   "remote_base": "https://models.breakfield.cc/stimulus/gemma3-1b/",
   "n_ctx": 8192,

@@ -8,6 +8,7 @@
     "gemma3-4b-q8_0-00005-of-00006.gguf",
     "gemma3-4b-q8_0-00006-of-00006.gguf"
   ],
+  "sizes": [792171392, 774647776, 774658144, 799725696, 796939328, 192260512],
   "bytes": 4130402848,
   "remote_base": "https://models.breakfield.cc/stimulus/gemma3-4b/",
   "n_ctx": 4096,
